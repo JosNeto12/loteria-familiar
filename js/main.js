@@ -3,12 +3,14 @@ import { renderHome } from './ui/home.js';
 import { renderHost } from './ui/host.js';
 import { renderPlayer } from './ui/player.js';
 import { toast } from './ui/common.js';
+import { applyTheme } from './ui/theme.js';
 
 const app = document.getElementById('app');
 let cleanup = () => {};
 
 async function route() {
   cleanup(); cleanup = () => {};
+  applyTheme('casual');
   app.className = ''; app.innerHTML = '<p class="hint">Cargando…</p>';
   let api;
   try { api = await getBackend(); }

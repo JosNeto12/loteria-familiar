@@ -4,6 +4,8 @@ import { rankingInput, evaluateClaim } from './state.js';
 import { secureInt } from '../logic/rng.js';
 import { ranking, FALSE_CLAIM_PENALTY } from '../logic/rules.js';
 import { playReveal } from './reveal.js';
+import { applyTheme, modeToggleHTML } from './theme.js';
+import { hostMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
 
 export function renderHost(app, api, code) {
@@ -14,11 +16,12 @@ export function renderHost(app, api, code) {
   function render() {
     clearTimeout(timer);
     if (!room) { app.className = ''; app.innerHTML = '<div class="panel stack"><h2>Sala cerrada</h2><a class="btn btn-blue" href="#/">Crear otra</a></div>'; return; }
+    applyTheme(room.config?.theme);
     if (room.host !== api.uid) { app.innerHTML = '<div class="panel stack"><h2>Esta sala tiene otro anfitrión</h2><p>Si eres jugador, entra con la clave.</p><a class="btn btn-blue" href="#/join/' + esc(code) + '">Unirme</a></div>'; return; }
-    if (room.status === 'lobby') { app.className = ''; app.innerHTML = hostLobbyHTML(room, code); bindHostLobby(app, api, code); return; }
+    if (room.status === 'lobby') { app.className = ''; preserveMusic(app, () => { app.innerHTML = hostLobbyHTML(room, code); }); bindHostLobby(app, api, code); return; }
     if (room.status === 'ended') {
       cancelReveal(); revealTurn = null; app.className = '';
-      app.innerHTML = resultsHTML(room) + '<button id="new-room" class="btn btn-orange btn-big">Nueva sala</button>';
+      preserveMusic(app, () => { app.innerHTML = resultsHTML(room) + hostMusicHTML(room.config.music) + '<button id="new-room" class="btn btn-orange btn-big">Nueva sala</button>'; });
       app.querySelector('#new-room').addEventListener('click', async () => { await api.closeRoom(code); location.hash = '#/'; });
       return;
     }
@@ -30,10 +33,10 @@ export function renderHost(app, api, code) {
     const ids = cardIds(room.deck); const turn = room.turn || 0; const cur = room.current;
     const left = ids.filter(id => room.drawn?.[id] == null);
     const revealing = cur && api.serverNow() < cur.revealAt;
-    if (!app.querySelector('#host-game') || revealTurn !== cur?.turn) {
-      cancelReveal();
-      app.innerHTML = `<div id="host-game" class="stack">
-        <header class="gamehead"><div class="stack" style="gap:2px"><span class="eyebrow">Sala ${esc(code)} · Anfitrión</span><span class="brand">¡Lotería!</span></div><span class="chip">${ruleLabel(room.config.rule)}</span></header>
+    if (!app.querySelector('#host-game')) {
+      revealTurn = undefined;
+      preserveMusic(app, () => { app.innerHTML = `<div id="host-game" class="stack">
+        <header class="gamehead"><div class="stack" style="gap:2px"><span class="eyebrow">Sala ${esc(code)} · Anfitrión</span><span class="brand">¡Lotería!</span></div><div class="head-right"><span class="chip">${ruleLabel(room.config.rule)}</span>${modeToggleHTML()}</div></header>
         <div class="host-grid">
           <section class="panel stack" aria-label="Carta en turno">
             <div class="big-card"><div id="now-card">${cur ? '' : '<div class="empty-slot">Toca “Sacar carta” para empezar</div>'}</div></div>
@@ -45,10 +48,14 @@ export function renderHost(app, api, code) {
           <div class="stack">
             <section id="top5-panel" class="panel stack" aria-label="Primeros lugares" hidden><h3>Van ganando</h3><ol id="top5" class="top5"></ol></section>
             <section class="panel stack" aria-label="Cartas que ya salieron"><h3>Ya salieron (<span id="hist-n">0</span>)</h3><div id="history" class="history"></div></section>
+            ${hostMusicHTML(room.config.music)}
           </div>
-        </div></div>`;
+        </div></div>`; });
       app.querySelector('#draw').addEventListener('click', onDraw);
       app.querySelector('#end').addEventListener('click', () => finish(null, 'exhausted'));
+    }
+    if (revealTurn !== (cur?.turn ?? null)) {
+      cancelReveal();
       revealTurn = cur?.turn ?? null;
       if (cur) {
         const slot = app.querySelector('#now-card');

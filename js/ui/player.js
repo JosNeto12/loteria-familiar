@@ -3,6 +3,8 @@ import { playerLobbyHTML, bindPlayerLobby } from './lobby.js';
 import { playerView } from './state.js';
 import { canMark, canClaim, isComplete } from '../logic/rules.js';
 import { playReveal } from './reveal.js';
+import { applyTheme, modeToggleHTML } from './theme.js';
+import { playerMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
 
 const MSG = {
@@ -15,17 +17,19 @@ const MSG = {
 export function renderPlayer(app, api, code) {
   const uid = api.uid;
   let room = null, preview = null, activeBoard = null, revealTurn = null, cancelReveal = () => {};
-  let lastPenalty = null, claimedTurn = null, pending = new Set();
+  let lastPenalty = null, claimedTurn = null, pending = new Set(), musicOpen = false;
 
   const off = api.watchRoom(code, r => { room = r; render(); });
   if (isFake()) window.__forceClaim = () => api.claimLoteria(code);
 
   function render() {
     if (!room) { app.innerHTML = '<div class="panel stack"><h2>La sala ya no existe</h2><p>El anfitrión la cerró o la clave no es correcta.</p><a class="btn btn-blue" href="#/">Volver al inicio</a></div>'; return; }
+    applyTheme(room.config?.theme);
     if (!room.players?.[uid]) { location.hash = `#/join/${code}`; return; }
     if (room.status === 'lobby') {
-      app.innerHTML = playerLobbyHTML(room, uid, preview, code);
+      preserveMusic(app, () => { app.innerHTML = playerLobbyHTML(room, uid, preview, code) + `<div id="player-music">${playerMusicHTML(room.config.music, musicOpen)}</div>`; });
       bindPlayerLobby(app, api, code, room, uid, n => { preview = n; });
+      bindMusic();
       return;
     }
     if (room.status === 'ended') { cancelReveal(); revealTurn = null; app.innerHTML = resultsHTML(room) + '<a class="btn btn-soft" href="#/">Salir</a>'; return; }
@@ -49,13 +53,15 @@ export function renderPlayer(app, api, code) {
     if (!app.querySelector('#game')) {
       cancelReveal(); revealTurn = null;
       app.innerHTML = `<div id="game" class="stack">
-        <header class="gamehead"><div class="row">${avatar(me)}<div class="stack" style="gap:2px"><span class="eyebrow">Sala ${esc(code)}</span><span class="brand">¡Lotería!</span></div></div><span class="chip">${ruleLabel(room.config.rule)}</span></header>
+        <header class="gamehead"><div class="row">${avatar(me)}<div class="stack" style="gap:2px"><span class="eyebrow">Sala ${esc(code)}</span><span class="brand">¡Lotería!</span></div></div><div class="head-right"><span class="chip">${ruleLabel(room.config.rule)}</span>${modeToggleHTML()}</div></header>
         <section class="now" aria-label="Carta en turno"><div id="now-card" class="slot"></div>
           <div class="stack" style="gap:6px;min-width:0;flex:1"><span class="eyebrow" id="count"></span><p class="grito" id="grito"></p><span class="hint" id="now-hint"></span></div></section>
         <div id="tabs" class="tabs" role="tablist"></div>
         <div class="row between"><h3 id="board-title"></h3><span class="hint" id="missing" style="color:var(--blue);font-family:var(--display);font-size:16px"></span></div>
         <div id="board"></div>
-        <button id="bell" class="btn btn-blue btn-big">${ICON.bell}<span>¡LOTERÍA!</span></button></div>`;
+        <button id="bell" class="btn btn-blue btn-big">${ICON.bell}<span>¡LOTERÍA!</span></button>
+        <div id="player-music">${playerMusicHTML(room.config.music, musicOpen)}</div></div>`;
+      bindMusic();
       app.querySelector('#board').addEventListener('click', e => { const t = e.target.closest('.tile'); if (t) onTile(t.dataset.card, Number(app.querySelector('#board').dataset.board)); });
       app.querySelector('#tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) { activeBoard = Number(t.dataset.b); renderGame(); } });
       app.querySelector('#bell').addEventListener('click', onBell);
@@ -83,6 +89,13 @@ export function renderPlayer(app, api, code) {
     patchBoard(app.querySelector('#board'), board, turn, cur);
     const bell = app.querySelector('#bell'); bell.disabled = !bellOn;
     bell.setAttribute('aria-label', bellOn ? 'Cantar lotería' : (penalty >= turn && penalty > 0 ? `Lotería bloqueada hasta la carta ${penalty + 1}` : 'Lotería: se activa al llenar el tablero'));
+  }
+
+  function bindMusic() {
+    app.querySelector('#player-music')?.addEventListener('click', e => {
+      if (!e.target.closest('#music-toggle')) return;
+      musicOpen = !musicOpen; app.querySelector('#player-music').innerHTML = playerMusicHTML(room.config.music, musicOpen);
+    });
   }
 
   function patchBoard(el, board, turn, cur) {
