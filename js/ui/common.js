@@ -1,0 +1,38 @@
+// Utilidades de interfaz: escape, toasts, carta, avatar, íconos.
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PALETTE = ['#F97316', '#2563EB', '#DB2777', '#15803D', '#A16207', '#7C3AED', '#0E7490', '#B91C1C'];
+export const colorFor = n => PALETTE[(Number(n) || 0) % PALETTE.length];
+/** Solo se aceptan imágenes en data:image (nunca URLs externas ni javascript:). */
+export const safeImg = s => typeof s === 'string' && /^data:image\/(webp|png|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null;
+
+let toastTimer;
+export function toast(msg, ms = 2600) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+}
+
+export function cardFace(card, id) {
+  if (!card) return '';
+  const img = safeImg(card.img);
+  const art = img ? `<img src="${img}" alt="">` : `<span class="glyph" aria-hidden="true">${esc(card.name.replace(/^(El|La|Los|Las)\s+/i, '').charAt(0))}</span>`;
+  return `<div class="lcard${img ? ' has-img' : ''}" role="img" aria-label="${esc(card.name)}, número ${card.n}" data-card-face="${esc(id)}">
+    <span class="num">${card.n}</span><div class="art" style="background:${img ? '#fff' : colorFor(card.n)}">${art}</div><span class="cname">${esc(card.name)}</span></div>`;
+}
+
+export function avatar(p, cls = '') {
+  const img = safeImg(p?.photo);
+  if (img) return `<img class="avatar ${cls}" src="${img}" alt="">`;
+  const name = p?.name || '?';
+  return `<span class="avatar ${cls}" aria-hidden="true" style="background:${colorFor(name.charCodeAt(0))}">${esc(name.charAt(0).toUpperCase())}</span>`;
+}
+
+export const ICON = {
+  bell: '<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  lock: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  copy: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+};
+
+export const ruleLabel = r => r === 'familiar' ? 'Reglas familiares' : 'Reglas de cantina';
+export const cardIds = deck => Object.keys(deck?.cards || {}).sort((a, b) => deck.cards[a].n - deck.cards[b].n);
+export const isFake = () => new URLSearchParams(location.search).has('fake');

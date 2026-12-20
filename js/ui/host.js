@@ -1,0 +1,114 @@
+import { esc, toast, ruleLabel, cardFace, avatar, cardIds } from './common.js';
+import { hostLobbyHTML, bindHostLobby } from './lobby.js';
+import { rankingInput, evaluateClaim } from './state.js';
+import { secureInt } from '../logic/rng.js';
+import { ranking, FALSE_CLAIM_PENALTY } from '../logic/rules.js';
+import { playReveal } from './reveal.js';
+import { resultsHTML } from './results.js';
+
+export function renderHost(app, api, code) {
+  let room, revealTurn = null, cancelReveal = () => {}, drawing = false, timer = null;
+  const processing = new Set();
+  const off = api.watchRoom(code, r => { room = r; render(); if (r) processClaims(); });
+
+  function render() {
+    clearTimeout(timer);
+    if (!room) { app.className = ''; app.innerHTML = '<div class="panel stack"><h2>Sala cerrada</h2><a class="btn btn-blue" href="#/">Crear otra</a></div>'; return; }
+    if (room.host !== api.uid) { app.innerHTML = '<div class="panel stack"><h2>Esta sala tiene otro anfitrión</h2><p>Si eres jugador, entra con la clave.</p><a class="btn btn-blue" href="#/join/' + esc(code) + '">Unirme</a></div>'; return; }
+    if (room.status === 'lobby') { app.className = ''; app.innerHTML = hostLobbyHTML(room, code); bindHostLobby(app, api, code); return; }
+    if (room.status === 'ended') {
+      cancelReveal(); revealTurn = null; app.className = '';
+      app.innerHTML = resultsHTML(room) + '<button id="new-room" class="btn btn-orange btn-big">Nueva sala</button>';
+      app.querySelector('#new-room').addEventListener('click', async () => { await api.closeRoom(code); location.hash = '#/'; });
+      return;
+    }
+    renderGame();
+  }
+
+  function renderGame() {
+    app.className = 'wide';
+    const ids = cardIds(room.deck); const turn = room.turn || 0; const cur = room.current;
+    const left = ids.filter(id => room.drawn?.[id] == null);
+    const revealing = cur && api.serverNow() < cur.revealAt;
+    if (!app.querySelector('#host-game') || revealTurn !== cur?.turn) {
+      cancelReveal();
+      app.innerHTML = `<div id="host-game" class="stack">
+        <header class="gamehead"><div class="stack" style="gap:2px"><span class="eyebrow">Sala ${esc(code)} · Anfitrión</span><span class="brand">¡Lotería!</span></div><span class="chip">${ruleLabel(room.config.rule)}</span></header>
+        <div class="host-grid">
+          <section class="panel stack" aria-label="Carta en turno">
+            <div class="big-card"><div id="now-card">${cur ? '' : '<div class="empty-slot">Toca “Sacar carta” para empezar</div>'}</div></div>
+            <p id="host-grito" class="host-grito"></p>
+            <p id="host-count" class="hint" style="text-align:center"></p>
+            <button id="draw" class="btn btn-orange btn-big">Sacar carta</button>
+            <button id="end" class="btn btn-soft" hidden>Terminar partida</button>
+          </section>
+          <div class="stack">
+            <section id="top5-panel" class="panel stack" aria-label="Primeros lugares" hidden><h3>Van ganando</h3><ol id="top5" class="top5"></ol></section>
+            <section class="panel stack" aria-label="Cartas que ya salieron"><h3>Ya salieron (<span id="hist-n">0</span>)</h3><div id="history" class="history"></div></section>
+          </div>
+        </div></div>`;
+      app.querySelector('#draw').addEventListener('click', onDraw);
+      app.querySelector('#end').addEventListener('click', () => finish(null, 'exhausted'));
+      revealTurn = cur?.turn ?? null;
+      if (cur) {
+        const slot = app.querySelector('#now-card');
+        // El anfitrión ve la carta de inmediato (es quien canta) y el volteo para acompañar a los jugadores.
+        cancelReveal = playReveal(slot, { card: room.deck.cards[cur.cardId], cardId: cur.cardId, revealAt: cur.revealAt, serverNow: () => api.serverNow(), onRevealed: () => setTimeout(() => room?.status === 'playing' && renderGame(), 0) });
+        slot.dataset.card = cur.cardId;
+        app.querySelector('#host-grito').textContent = room.deck.cards[cur.cardId].grito ? `“${room.deck.cards[cur.cardId].grito}”` : '';
+      }
+    }
+    app.querySelector('#host-count').textContent = cur ? `Carta ${turn} de ${ids.length} · ${room.deck.cards[cur.cardId].name}` : `${ids.length} cartas en la baraja`;
+    const draw = app.querySelector('#draw');
+    draw.disabled = drawing || !!revealing || left.length === 0;
+    draw.textContent = left.length ? (revealing ? 'Volteando…' : 'Sacar carta') : 'Ya no quedan cartas';
+    app.querySelector('#end').hidden = left.length !== 0;
+    const hist = ids.filter(id => room.drawn?.[id] != null && id !== cur?.cardId).sort((a, b) => room.drawn[b] - room.drawn[a]);
+    app.querySelector('#hist-n').textContent = hist.length;
+    const he = app.querySelector('#history');
+    if (he.dataset.n !== String(hist.length)) { he.dataset.n = hist.length; he.innerHTML = hist.map(id => cardFace(room.deck.cards[id], id)).join(''); }
+    const tp = app.querySelector('#top5-panel'); tp.hidden = !room.config.showTop5;
+    if (room.config.showTop5) {
+      const top = ranking(rankingInput(room)).slice(0, 5);
+      app.querySelector('#top5').innerHTML = top.map((e, i) => `<li>${i + 1}. ${avatar(room.players[e.uid])}<span>${esc(room.players[e.uid]?.name)}</span><span class="hint">· ${e.missing === 1 ? 'falta 1' : `faltan ${e.missing}`}</span></li>`).join('');
+    }
+    if (revealing) timer = setTimeout(renderGame, Math.max(50, cur.revealAt - api.serverNow() + 30));
+  }
+
+  async function onDraw() {
+    if (drawing) return;
+    const ids = cardIds(room.deck); const left = ids.filter(id => room.drawn?.[id] == null);
+    if (!left.length) return;
+    drawing = true; app.querySelector('#draw').disabled = true;
+    const cardId = left[secureInt(left.length)];
+    try { await api.drawCard(code, cardId, (room.turn || 0) + 1, api.serverNow() + (room.config.gritoMs ?? 3000)); }
+    catch (e) { console.error(e); toast('No se pudo sacar la carta. Revisa tu conexión.'); }
+    finally { drawing = false; if (room?.status === 'playing') renderGame(); }
+  }
+
+  async function processClaims() {
+    if (room.status !== 'playing' || !room.claims) return;
+    const claims = Object.entries(room.claims).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+    for (const [uid] of claims) {
+      const key = uid + ':' + room.turn;
+      if (processing.has(key)) continue;
+      processing.add(key);
+      const verdict = evaluateClaim(room, uid);
+      if (verdict === 'win') { await finish(uid, 'loteria'); return; }
+      if (verdict === 'blocked') { await api.dismissClaim(code, uid); continue; }
+      await api.penalize(code, uid, (room.turn || 0) + FALSE_CLAIM_PENALTY);
+      toast(`${room.players[uid]?.name || 'Alguien'} cantó lotería sin tener el tablero lleno.`);
+    }
+  }
+
+  async function finish(winnerUid, reason) {
+    const rows = ranking(rankingInput(room), winnerUid || undefined);
+    await api.writeResults(code, {
+      winner: winnerUid || rows[0]?.uid || null, reason,
+      podium: rows.slice(0, 3).map(r => r.uid),
+      missing: Object.fromEntries(rows.map(r => [r.uid, r.missing])),
+    });
+  }
+
+  return () => { off(); cancelReveal(); clearTimeout(timer); };
+}

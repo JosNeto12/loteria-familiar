@@ -1,0 +1,24 @@
+import { getBackend } from './net/select.js';
+import { renderHome } from './ui/home.js';
+import { renderHost } from './ui/host.js';
+import { renderPlayer } from './ui/player.js';
+import { toast } from './ui/common.js';
+
+const app = document.getElementById('app');
+let cleanup = () => {};
+
+async function route() {
+  cleanup(); cleanup = () => {};
+  app.className = ''; app.innerHTML = '<p class="hint">Cargando…</p>';
+  let api;
+  try { api = await getBackend(); }
+  catch (e) { console.error(e); app.innerHTML = '<div class="panel stack"><h2>Sin conexión</h2><p>No pudimos conectar con el servidor del juego. Revisa tu internet y recarga la página.</p></div>'; return; }
+  const [, kind, code] = (location.hash || '#/').split('/');
+  const c = (code || '').toUpperCase();
+  if (kind === 'host' && c) cleanup = renderHost(app, api, c);
+  else if (kind === 'play' && c) cleanup = renderPlayer(app, api, c);
+  else cleanup = renderHome(app, api, kind === 'join' ? c : '');
+}
+window.addEventListener('hashchange', route);
+window.addEventListener('unhandledrejection', e => { console.error(e.reason); toast('Algo falló: ' + (e.reason?.message || 'intenta de nuevo')); });
+route();
