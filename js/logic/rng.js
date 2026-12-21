@@ -37,3 +37,10 @@ export function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Siguiente carta al azar entre las que quedan; evita repetir `exclude` si hay otra opción (para "Barajear"). */
+export function pickNext(left, exclude) {
+  if (!left.length) return null;
+  const pool = left.length > 1 ? left.filter(c => c !== exclude) : left;
+  return pool[secureInt(pool.length)];
+}

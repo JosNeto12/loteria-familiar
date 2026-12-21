@@ -14,10 +14,13 @@ const MSG = {
   'no-revelada': 'Espera a que se voltee la carta.',
 };
 
+// La pista "¡Salió!" aparece 2 s después del volteo: primero cada quien busca la carta.
+const HINT_MS = isFake() && new URLSearchParams(location.search).has('fast') ? 0 : 2000;
+
 export function renderPlayer(app, api, code) {
   const uid = api.uid;
   let room = null, preview = null, activeBoard = null, revealTurn = null, cancelReveal = () => {};
-  let lastPenalty = null, claimedTurn = null, pending = new Set(), musicOpen = false;
+  let lastPenalty = null, claimedTurn = null, pending = new Set(), musicOpen = false, hintTimers = [];
 
   const off = api.watchRoom(code, r => { room = r; render(); });
   const wake = keepAwake();
@@ -77,6 +80,11 @@ export function renderPlayer(app, api, code) {
     }
     if (revealTurn !== (cur?.turn ?? null)) {
       cancelReveal();
+      hintTimers.forEach(clearTimeout); hintTimers = [];
+      if (cur) for (const t of [cur.revealAt, cur.revealAt + HINT_MS]) {
+        const ms = t - api.serverNow() + 30;
+        if (ms > 0) hintTimers.push(setTimeout(() => { if (room?.status === 'playing') renderGame(); }, ms));
+      }
       revealTurn = cur?.turn ?? null;
       const slot = app.querySelector('#now-card');
       if (cur) {
@@ -142,7 +150,8 @@ export function renderPlayer(app, api, code) {
       else if (turn === d + 1) { cls += ' blocked'; extra = `<span class="lock">${ICON.lock}</span>`; state = 'bloqueada un turno'; }
       else { cls += ' current'; extra = '<span class="flag">Pendiente</span>'; state = 'pendiente'; }
     }
-    if (!marked && cur?.cardId === id) { cls += ' current'; extra = '<span class="flag">¡Salió!</span>'; state = 'en turno'; }
+    // Sin spoiler: la casilla no se ilumina hasta 2 s después del volteo.
+    if (!marked && cur?.cardId === id && api.serverNow() >= cur.revealAt + HINT_MS) { cls += ' current'; extra = '<span class="flag">¡Salió!</span>'; state = 'en turno'; }
     return { cls, extra, state };
   }
 
@@ -163,5 +172,5 @@ export function renderPlayer(app, api, code) {
     try { await api.claimLoteria(code); } catch { claimedTurn = null; toast('No se pudo enviar. Intenta de nuevo.'); renderGame(); }
   }
 
-  return () => { off(); cancelReveal(); wake(); delete window.__forceClaim; };
+  return () => { off(); cancelReveal(); wake(); hintTimers.forEach(clearTimeout); delete window.__forceClaim; };
 }

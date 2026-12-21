@@ -46,3 +46,21 @@ export function coWinners(room) {
   return Object.entries(room.claims || {}).sort((a, b) => (a[1].at || 0) - (b[1].at || 0))
     .map(([uid]) => uid).filter(uid => evaluateClaim(room, uid) === 'win');
 }
+
+/** Cartas que le faltan a un jugador en su tablero más avanzado. */
+export function missingCards(room, uid) {
+  const bs = playerView(room, uid).boards;
+  if (!bs.length) return [];
+  const best = bs.reduce((a, b) => (b.missing < a.missing ? b : a));
+  return best.cards.filter(c => !best.marked.has(c));
+}
+
+/** A quién le sirve una carta (Papá Trunca): jugadores que la tienen sin marcar; wins = la llenaría. */
+export function whoNeeds(room, cardId) {
+  return allPlayers(room).flatMap(p => {
+    const bs = playerView(room, p.uid).boards.filter(b => b.cards.includes(cardId) && !b.marked.has(cardId));
+    if (!bs.length) return [];
+    const missing = Math.min(...bs.map(b => b.missing));
+    return [{ uid: p.uid, name: p.name, missing, wins: missing === 1 }];
+  }).sort((a, b) => a.missing - b.missing);
+}

@@ -39,6 +39,7 @@ export function renderHome(app, api, prefillCode, openCreate) {
           <label class="field">Tableros por jugador (1 a 5)<input id="boards-per" class="input" type="number" min="1" max="5" value="1" inputmode="numeric"></label>
           <label class="field">Segundos del grito antes de voltear (0 a 10)<input id="grito" class="input" type="number" min="0" max="10" value="3" inputmode="numeric"></label>
           <label class="check"><input id="top5" type="checkbox" checked> Mostrar el top 5 en mi pantalla</label>
+          <label class="check"><input id="trunca" type="checkbox"> Modo Papá Trunca: veo la siguiente carta y puedo barajearla</label>
           <label class="field">Música de fondo (opcional): pega un link de Spotify o YouTube<input id="music" class="input" type="url" inputmode="url" placeholder="https://open.spotify.com/playlist/…" autocomplete="off"></label>
           <p id="music-note" class="hint">Sonará en la pantalla del anfitrión. Cada jugador puede abrirla en su teléfono si quiere.</p>
           <label class="field">Baraja personalizada (MOD .zip, opcional)<input id="mod" class="input" type="file" accept=".zip,application/zip"></label>
@@ -108,6 +109,7 @@ export function renderHome(app, api, prefillCode, openCreate) {
       boardsPerPlayer: clamp(app.querySelector('#boards-per').value, 1, 5, 1),
       gritoMs: clamp(app.querySelector('#grito').value, 0, 10, 3) * 1000,
       showTop5: app.querySelector('#top5').checked,
+      trunca: app.querySelector('#trunca').checked,
       theme: THEMES[app.querySelector('#theme').value] ? app.querySelector('#theme').value : 'casual',
       ...(parseMusic(app.querySelector('#music').value) ? { music: app.querySelector('#music').value.trim().slice(0, 300) } : {}),
       seed: secureSeed(),

@@ -1,8 +1,8 @@
 import { esc, toast, ruleLabel, cardFace, avatar, cardIds, ICON } from './common.js';
 import { hostLobbyHTML, bindHostLobby } from './lobby.js';
-import { rankingInput, evaluateClaim, coWinners } from './state.js';
+import { rankingInput, evaluateClaim, coWinners, whoNeeds, missingCards, allPlayers } from './state.js';
 import { isFake, keepAwake } from './common.js';
-import { secureInt } from '../logic/rng.js';
+import { secureInt, pickNext } from '../logic/rng.js';
 import { ranking, FALSE_CLAIM_PENALTY } from '../logic/rules.js';
 import { playReveal } from './reveal.js';
 import { applyTheme, modeToggleHTML } from './theme.js';
@@ -10,12 +10,16 @@ import { hostMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
 
 // Tiempo mínimo para marcar después del volteo, antes de poder sacar la siguiente carta.
-const MIN_MARK_MS = isFake() && new URLSearchParams(location.search).has('fast') ? 0 : 3000;
+const MIN_MARK_MS = isFake() && new URLSearchParams(location.search).has('fast') ? 0 : 5000; // 3 s de grito aparte + 2 s de pista + margen
 const CO_WIN_WINDOW_MS = 1500;
 
 export function renderHost(app, api, code) {
   let room, revealTurn = null, cancelReveal = () => {}, drawing = false, timer = null, winTimer = null;
   const processing = new Set();
+  // Papá Trunca: la siguiente carta vive SOLO en este dispositivo (nunca en la base de datos).
+  const NEXT_KEY = 'loteria-trunca-' + code;
+  let nextCard = (() => { try { return sessionStorage.getItem(NEXT_KEY); } catch { return null; } })();
+  const setNext = id => { nextCard = id; try { id ? sessionStorage.setItem(NEXT_KEY, id) : sessionStorage.removeItem(NEXT_KEY); } catch { /* sin almacenamiento */ } };
   const off = api.watchRoom(code, r => { room = r; render(); if (r) processClaims(); });
   const wake = keepAwake();
 
@@ -43,7 +47,7 @@ export function renderHost(app, api, code) {
     if (!app.querySelector('#host-game')) {
       revealTurn = undefined;
       preserveMusic(app, () => { app.innerHTML = `<div id="host-game" class="stack">
-        <header class="gamehead"><div class="titles"><span class="brand">Sala ${esc(code)}</span><span class="sub">Anfitrión · ${ruleLabel(room.config.rule)}</span></div><div class="head-right"><span class="chip">${ruleLabel(room.config.rule)}</span>${modeToggleHTML()}</div></header>
+        <header class="gamehead"><div class="titles"><span class="brand">Sala ${esc(code)}</span><span class="sub">Anfitrión · ${ruleLabel(room.config.rule)}</span></div><div class="head-right">${modeToggleHTML()}</div></header>
         <div class="host-grid">
           <section class="panel stack" aria-label="Carta en turno">
             <div class="big-card"><div id="now-card">${cur ? '' : '<div class="empty-slot">Toca “Sacar carta” para empezar</div>'}</div></div>
@@ -54,12 +58,20 @@ export function renderHost(app, api, code) {
             <button id="end" class="btn btn-soft" hidden>Terminar partida</button>
           </section>
           <div class="stack">
+            ${room.config.trunca ? `<section id="trunca-panel" class="panel stack" aria-label="Papá Trunca">
+              <div class="row between"><h3>Papá Trunca</h3><span class="chip">Solo tú lo ves</span></div>
+              <div class="row" style="align-items:flex-start;gap:12px"><div id="next-card" style="width:84px;flex:none"></div>
+                <div class="stack" style="flex:1"><span class="eyebrow">Siguiente carta</span><p id="next-name" class="host-title" style="text-align:left;font-size:22px;line-height:28px"></p><div id="who-needs" class="hint"></div></div></div>
+              <button id="reshuffle" class="btn btn-soft" type="button">Barajear la siguiente</button>
+              <details><summary class="hint" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Lo que le falta a cada jugador</summary><div id="missing-list" class="stack hint"></div></details>
+            </section>` : ''}
             <section id="top5-panel" class="panel stack" aria-label="Primeros lugares" hidden><h3>Van ganando</h3><ol id="top5" class="top5"></ol></section>
             <section class="panel stack" aria-label="Cartas que ya salieron"><h3>Ya salieron (<span id="hist-n">0</span>)</h3><div id="history" class="history"></div></section>
             ${hostMusicHTML(room.config.music)}
           </div>
         </div></div>`; });
       app.querySelector('#draw').addEventListener('click', onDraw);
+      app.querySelector('#reshuffle')?.addEventListener('click', () => { const left = leftCards(); setNext(pickNext(left, nextCard)); renderGame(); });
       app.querySelector('#end').addEventListener('click', () => finish(null, 'exhausted'));
     }
     if (revealTurn !== (cur?.turn ?? null)) {
@@ -88,15 +100,37 @@ export function renderHost(app, api, code) {
       const top = ranking(rankingInput(room)).slice(0, 5);
       app.querySelector('#top5').innerHTML = top.map((e, i) => `<li>${i + 1}. ${avatar(room.players[e.uid])}<span>${esc(room.players[e.uid]?.name)}</span><span class="hint">· ${e.missing === 1 ? 'falta 1' : `faltan ${e.missing}`}</span></li>`).join('');
     }
+    if (room.config.trunca) renderTrunca(left);
     if (revealing) timer = setTimeout(renderGame, Math.max(50, cur.revealAt + MIN_MARK_MS - api.serverNow() + 30));
+  }
+
+  const leftCards = () => cardIds(room.deck).filter(id => room.drawn?.[id] == null);
+
+  function renderTrunca(left) {
+    if (nextCard && !left.includes(nextCard)) setNext(null);
+    if (!nextCard && left.length) setNext(pickNext(left));
+    const slot = app.querySelector('#next-card'); if (!slot) return;
+    const card = nextCard && room.deck.cards[nextCard];
+    if (slot.dataset.card !== (nextCard || '')) { slot.dataset.card = nextCard || ''; slot.innerHTML = card ? cardFace(card, nextCard) : '<div class="empty-slot">Sin cartas</div>'; }
+    app.querySelector('#next-name').textContent = card ? card.name : 'Ya no quedan cartas';
+    const needs = card ? whoNeeds(room, nextCard) : [];
+    app.querySelector('#who-needs').innerHTML = !card ? '' : needs.length
+      ? needs.map(n => `<div>${n.wins ? '<strong style="color:var(--secondary)">¡Con esta gana ' + esc(n.name) + '!</strong>' : `Le sirve a <strong>${esc(n.name)}</strong> (le ${n.missing === 1 ? 'falta 1' : `faltan ${n.missing}`})`}</div>`).join('')
+      : 'No le sirve a nadie.';
+    app.querySelector('#reshuffle').disabled = left.length < 2;
+    app.querySelector('#missing-list').innerHTML = allPlayers(room).map(p => {
+      const miss = missingCards(room, p.uid);
+      return `<div><strong>${esc(p.name)}</strong> (${miss.length}): ${miss.map(id => esc(room.deck.cards[id]?.name)).join(', ') || '¡nada!'}</div>`;
+    }).join('');
   }
 
   async function onDraw() {
     if (drawing) return;
-    const ids = cardIds(room.deck); const left = ids.filter(id => room.drawn?.[id] == null);
+    const left = leftCards();
     if (!left.length) return;
     drawing = true; app.querySelector('#draw').disabled = true;
-    const cardId = left[secureInt(left.length)];
+    const cardId = room.config.trunca && nextCard && left.includes(nextCard) ? nextCard : left[secureInt(left.length)];
+    if (room.config.trunca) setNext(pickNext(left.filter(id => id !== cardId)));
     try { await api.drawCard(code, cardId, (room.turn || 0) + 1, api.serverNow() + (room.config.gritoMs ?? 3000)); }
     catch (e) { console.error(e); toast(e.message === 'turno-ocupado' ? 'Esa carta ya la sacó otra pantalla del anfitrión.' : 'No se pudo sacar la carta. Revisa tu conexión.'); }
     finally { drawing = false; if (room?.status === 'playing') renderGame(); }
