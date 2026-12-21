@@ -2,6 +2,7 @@ import { getBackend } from './net/select.js';
 import { renderHome } from './ui/home.js';
 import { renderHost } from './ui/host.js';
 import { renderPlayer } from './ui/player.js';
+import { renderCreator } from './ui/creator.js';
 import { toast } from './ui/common.js';
 import { applyTheme } from './ui/theme.js';
 
@@ -19,7 +20,8 @@ async function route() {
   const c = (code || '').toUpperCase();
   if (kind === 'host' && c) cleanup = renderHost(app, api, c);
   else if (kind === 'play' && c) cleanup = renderPlayer(app, api, c);
-  else cleanup = renderHome(app, api, kind === 'join' ? c : '');
+  else if (kind === 'mod') cleanup = renderCreator(app);
+  else cleanup = renderHome(app, api, kind === 'join' ? c : '', kind === 'create');
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('unhandledrejection', e => { console.error(e.reason); toast('Algo falló: ' + (e.reason?.message || 'intenta de nuevo')); });

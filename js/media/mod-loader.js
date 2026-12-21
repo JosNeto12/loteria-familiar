@@ -1,16 +1,7 @@
 // Carga un MOD (.zip con baraja.json + imágenes) y devuelve una baraja lista para la sala.
 import { validateDeck } from '../logic/deck.js';
 import { compressCard } from './images.js';
-
-const JSZIP_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-function loadJSZip() {
-  if (window.JSZip) return Promise.resolve(window.JSZip);
-  return new Promise((res, rej) => {
-    const s = document.createElement('script'); s.src = JSZIP_URL;
-    s.onload = () => res(window.JSZip); s.onerror = () => rej(new Error('No se pudo cargar el lector de .zip'));
-    document.head.appendChild(s);
-  });
-}
+import { loadJSZip } from './jszip.js';
 
 export async function loadMod(file, onProgress = () => {}) {
   let JSZip, zip;

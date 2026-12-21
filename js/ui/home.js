@@ -4,6 +4,7 @@ import { DEFAULT_DECK } from '../logic/deck.js';
 import { esc, toast, avatar } from './common.js';
 import { THEMES, applyTheme, modeToggleHTML } from './theme.js';
 import { parseMusic } from '../logic/music.js';
+import { takePendingDeck } from './pending.js';
 
 const MY_ROOMS = 'loteria-my-rooms';
 const ERR = {
@@ -12,9 +13,11 @@ const ERR = {
   'nombre-vacio': 'Escribe tu nombre o sobrenombre.',
 };
 
-export function renderHome(app, api, prefillCode) {
-  let mode = prefillCode ? 'join' : 'menu';
+export function renderHome(app, api, prefillCode, openCreate) {
+  let mode = prefillCode ? 'join' : openCreate ? 'create' : 'menu';
   let deck = DEFAULT_DECK, deckNote = '', photo = null, busy = false, theme = 'casual';
+  const pending = takePendingDeck();
+  if (pending) { deck = pending; mode = 'create'; deckNote = `Baraja: ${deck.meta.name} (${deck.meta.count} cartas) · hecha en el Creador`; }
 
   function draw() {
     app.innerHTML = `
@@ -24,6 +27,7 @@ export function renderHome(app, api, prefillCode) {
         <div class="stack">
           <button id="create" class="btn btn-orange btn-big">Crear sala</button>
           <button id="join-open" class="btn btn-blue btn-big">Unirme a una sala</button>
+          <a id="creator-open" class="btn btn-soft" href="#/mod">Crear mi baraja (MOD)</a>
         </div>` : ''}
       ${mode === 'create' ? `
         <form id="create-form" class="panel stack" novalidate>
@@ -59,7 +63,7 @@ export function renderHome(app, api, prefillCode) {
   function bind() {
     app.querySelector('#create')?.addEventListener('click', () => { mode = 'create'; draw(); });
     app.querySelector('#join-open')?.addEventListener('click', () => { mode = 'join'; draw(); });
-    app.querySelector('#back')?.addEventListener('click', () => { mode = 'menu'; draw(); });
+    app.querySelector('#back')?.addEventListener('click', () => { mode = 'menu'; if (location.hash !== '#/') history.replaceState(null, '', '#/'); draw(); });
     app.querySelector('#mod')?.addEventListener('change', onMod);
     app.querySelector('#join-photo')?.addEventListener('change', onPhoto);
     app.querySelector('#create-form')?.addEventListener('submit', onCreate);
