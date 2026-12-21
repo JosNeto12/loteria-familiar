@@ -15,7 +15,7 @@ const ERR = {
 
 export function renderHome(app, api, prefillCode, openCreate) {
   let mode = prefillCode ? 'join' : openCreate ? 'create' : 'menu';
-  let deck = DEFAULT_DECK, deckNote = '', photo = null, busy = false, theme = 'casual';
+  let deck = DEFAULT_DECK, deckNote = '', photo = null, busy = false, theme = 'navidad';
   const pending = takePendingDeck();
   if (pending) { deck = pending; mode = 'create'; deckNote = `Baraja: ${deck.meta.name} (${deck.meta.count} cartas) · hecha en el Creador`; }
 

@@ -1,5 +1,5 @@
 // Creador de barajas (MOD): fotos + nombre + grito → .zip descargable o directo a una sala nueva.
-import { esc, toast, cardFace } from './common.js';
+import { esc, toast, cardFace, ICON } from './common.js';
 import { modeToggleHTML } from './theme.js';
 import { buildMod, modProblems } from '../logic/modbuild.js';
 import { validateDeck, RECOMMENDED_CARDS } from '../logic/deck.js';
@@ -15,8 +15,8 @@ export function renderCreator(app) {
   window.addEventListener('beforeunload', warnLeave);
 
   app.innerHTML = `
-    <header class="gamehead"><div class="stack" style="gap:2px"><span class="eyebrow">Creador de barajas</span><span class="brand">Mi baraja</span></div>
-      <div class="head-right"><a class="btn btn-soft btn-small" href="#/">Volver</a>${modeToggleHTML()}</div></header>
+    <header class="gamehead"><div class="row" style="min-width:0"><a class="icon-btn square" href="#/" aria-label="Volver al inicio">${ICON.back}</a><div class="titles"><span class="brand">Mi baraja</span><span class="sub">Creador de barajas</span></div></div>
+      <div class="head-right">${modeToggleHTML()}</div></header>
     <section class="panel stack">
       <label class="field">Nombre de la baraja<input id="mod-name" class="input" maxlength="60" placeholder="Lotería de la familia"></label>
       <label class="field">Autor (opcional)<input id="mod-author" class="input" maxlength="60" value="${esc(meta.author)}"></label>

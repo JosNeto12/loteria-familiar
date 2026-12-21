@@ -12,7 +12,7 @@ export function hostLobbyHTML(room, code) {
   const allReady = players.length > 0 && players.every(p => p.ready && ownedBoards(room, p.uid).length);
   const link = `${location.origin}${location.pathname}${location.search}#/join/${code}`;
   return `
-    <header class="gamehead"><span class="brand">¡Lotería!</span><div class="head-right"><span class="chip">${ruleLabel(room.config.rule)}</span>${modeToggleHTML()}</div></header>
+    <header class="gamehead"><div class="row" style="min-width:0"><a class="icon-btn square" href="#/" aria-label="Volver al inicio">${ICON.back}</a><div class="titles"><span class="brand">Sala ${esc(code)}</span><span class="sub">Anfitrión · ${ruleLabel(room.config.rule)}</span></div></div><div class="head-right">${modeToggleHTML()}</div></header>
     <section class="panel stack" aria-label="Clave de la sala">
       <span class="eyebrow">Comparte esta clave</span>
       <div id="room-code" class="code-big">${esc(code)}</div>
@@ -59,7 +59,7 @@ export function playerLobbyHTML(room, uid, previewN, code) {
   const pv = mine.includes(previewN) ? previewN : mine[0];
   const ids = cardIds(room.deck);
   return `
-    <header class="gamehead"><div class="stack" style="gap:2px"><span class="eyebrow">Sala ${esc(code)}</span><span class="brand">¡Lotería!</span></div><div class="head-right"><span class="chip">${ruleLabel(room.config.rule)}</span>${modeToggleHTML()}</div></header>
+    <header class="gamehead"><div class="row" style="min-width:0"><a class="icon-btn square" href="#/" aria-label="Volver al inicio">${ICON.back}</a><div class="titles"><span class="brand">Sala ${esc(code)}</span><span class="sub">${ruleLabel(room.config.rule)}</span></div></div><div class="head-right">${modeToggleHTML()}</div></header>
     <section class="panel stack"><div class="row">${avatar(me)}<h2>Hola, ${esc(me.name)}</h2></div>
       <p class="hint">Elige ${max === 1 ? 'tu tablero' : `hasta ${max} tableros`} (${mine.length}/${max}). Los grises con borde punteado ya los tomó alguien.</p>
       <div class="board-picker">${nums}</div></section>

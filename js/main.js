@@ -11,7 +11,7 @@ let cleanup = () => {};
 
 async function route() {
   cleanup(); cleanup = () => {};
-  applyTheme('casual');
+  applyTheme('navidad');
   app.className = ''; app.innerHTML = '<p class="hint">Cargando…</p>';
   let api;
   try { api = await getBackend(); }

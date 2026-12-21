@@ -1,4 +1,4 @@
-import { esc, toast, ruleLabel, cardFace, avatar, cardIds } from './common.js';
+import { esc, toast, ruleLabel, cardFace, avatar, cardIds, ICON } from './common.js';
 import { hostLobbyHTML, bindHostLobby } from './lobby.js';
 import { rankingInput, evaluateClaim, coWinners } from './state.js';
 import { isFake, keepAwake } from './common.js';
@@ -43,13 +43,14 @@ export function renderHost(app, api, code) {
     if (!app.querySelector('#host-game')) {
       revealTurn = undefined;
       preserveMusic(app, () => { app.innerHTML = `<div id="host-game" class="stack">
-        <header class="gamehead"><div class="stack" style="gap:2px"><span class="eyebrow">Sala ${esc(code)} · Anfitrión</span><span class="brand">¡Lotería!</span></div><div class="head-right"><span class="chip">${ruleLabel(room.config.rule)}</span>${modeToggleHTML()}</div></header>
+        <header class="gamehead"><div class="titles"><span class="brand">Sala ${esc(code)}</span><span class="sub">Anfitrión · ${ruleLabel(room.config.rule)}</span></div><div class="head-right"><span class="chip">${ruleLabel(room.config.rule)}</span>${modeToggleHTML()}</div></header>
         <div class="host-grid">
           <section class="panel stack" aria-label="Carta en turno">
             <div class="big-card"><div id="now-card">${cur ? '' : '<div class="empty-slot">Toca “Sacar carta” para empezar</div>'}</div></div>
             <p id="host-grito" class="host-grito"></p>
+            <p id="host-title" class="host-title"></p>
             <p id="host-count" class="hint" style="text-align:center"></p>
-            <button id="draw" class="btn btn-orange btn-big">Sacar carta</button>
+            <button id="draw" class="btn btn-blue btn-big">Cantar siguiente carta</button>
             <button id="end" class="btn btn-soft" hidden>Terminar partida</button>
           </section>
           <div class="stack">
@@ -69,13 +70,14 @@ export function renderHost(app, api, code) {
         // El anfitrión ve la carta de inmediato (es quien canta) y el volteo para acompañar a los jugadores.
         cancelReveal = playReveal(slot, { card: room.deck.cards[cur.cardId], cardId: cur.cardId, revealAt: cur.revealAt, serverNow: () => api.serverNow(), onRevealed: () => setTimeout(() => room?.status === 'playing' && renderGame(), 0) });
         slot.dataset.card = cur.cardId;
-        app.querySelector('#host-grito').textContent = room.deck.cards[cur.cardId].grito ? `“${room.deck.cards[cur.cardId].grito}”` : '';
+        app.querySelector('#host-grito').textContent = room.deck.cards[cur.cardId].grito || '¡Corre y se va!';
+        app.querySelector('#host-title').textContent = room.deck.cards[cur.cardId].name;
       }
     }
-    app.querySelector('#host-count').textContent = cur ? `Carta ${turn} de ${ids.length} · ${room.deck.cards[cur.cardId].name}` : `${ids.length} cartas en la baraja`;
+    app.querySelector('#host-count').textContent = cur ? `Carta ${turn} de ${ids.length}` : `${ids.length} cartas en la baraja`;
     const draw = app.querySelector('#draw');
     draw.disabled = drawing || !!revealing || left.length === 0;
-    draw.textContent = left.length ? (revealing ? (api.serverNow() < cur.revealAt ? 'Volteando…' : 'Dando tiempo de marcar…') : 'Sacar carta') : 'Ya no quedan cartas';
+    draw.innerHTML = left.length ? (revealing ? (api.serverNow() < cur.revealAt ? 'Volteando…' : 'Dando tiempo de marcar…') : `${ICON.next}<span>Cantar siguiente carta</span>`) : 'Ya no quedan cartas';
     app.querySelector('#end').hidden = left.length !== 0;
     const hist = ids.filter(id => room.drawn?.[id] != null && id !== cur?.cardId).sort((a, b) => room.drawn[b] - room.drawn[a]);
     app.querySelector('#hist-n').textContent = hist.length;
