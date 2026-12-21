@@ -1,6 +1,7 @@
 import { esc, toast, ruleLabel, cardFace, avatar, cardIds } from './common.js';
 import { hostLobbyHTML, bindHostLobby } from './lobby.js';
-import { rankingInput, evaluateClaim } from './state.js';
+import { rankingInput, evaluateClaim, coWinners } from './state.js';
+import { isFake, keepAwake } from './common.js';
 import { secureInt } from '../logic/rng.js';
 import { ranking, FALSE_CLAIM_PENALTY } from '../logic/rules.js';
 import { playReveal } from './reveal.js';
@@ -8,10 +9,15 @@ import { applyTheme, modeToggleHTML } from './theme.js';
 import { hostMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
 
+// Tiempo mínimo para marcar después del volteo, antes de poder sacar la siguiente carta.
+const MIN_MARK_MS = isFake() && new URLSearchParams(location.search).has('fast') ? 0 : 3000;
+const CO_WIN_WINDOW_MS = 1500;
+
 export function renderHost(app, api, code) {
-  let room, revealTurn = null, cancelReveal = () => {}, drawing = false, timer = null;
+  let room, revealTurn = null, cancelReveal = () => {}, drawing = false, timer = null, winTimer = null;
   const processing = new Set();
   const off = api.watchRoom(code, r => { room = r; render(); if (r) processClaims(); });
+  const wake = keepAwake();
 
   function render() {
     clearTimeout(timer);
@@ -22,7 +28,8 @@ export function renderHost(app, api, code) {
     if (room.status === 'ended') {
       cancelReveal(); revealTurn = null; app.className = '';
       preserveMusic(app, () => { app.innerHTML = resultsHTML(room) + hostMusicHTML(room.config.music) + '<button id="new-room" class="btn btn-orange btn-big">Nueva sala</button>'; });
-      app.querySelector('#new-room').addEventListener('click', async () => { await api.closeRoom(code); location.hash = '#/'; });
+      // No se borra la sala: los jugadores siguen viendo el podio. Se limpia al crear la siguiente sala.
+      app.querySelector('#new-room').addEventListener('click', () => { location.hash = '#/'; });
       return;
     }
     renderGame();
@@ -32,7 +39,7 @@ export function renderHost(app, api, code) {
     app.className = 'wide';
     const ids = cardIds(room.deck); const turn = room.turn || 0; const cur = room.current;
     const left = ids.filter(id => room.drawn?.[id] == null);
-    const revealing = cur && api.serverNow() < cur.revealAt;
+    const revealing = cur && api.serverNow() < cur.revealAt + MIN_MARK_MS;
     if (!app.querySelector('#host-game')) {
       revealTurn = undefined;
       preserveMusic(app, () => { app.innerHTML = `<div id="host-game" class="stack">
@@ -68,7 +75,7 @@ export function renderHost(app, api, code) {
     app.querySelector('#host-count').textContent = cur ? `Carta ${turn} de ${ids.length} · ${room.deck.cards[cur.cardId].name}` : `${ids.length} cartas en la baraja`;
     const draw = app.querySelector('#draw');
     draw.disabled = drawing || !!revealing || left.length === 0;
-    draw.textContent = left.length ? (revealing ? 'Volteando…' : 'Sacar carta') : 'Ya no quedan cartas';
+    draw.textContent = left.length ? (revealing ? (api.serverNow() < cur.revealAt ? 'Volteando…' : 'Dando tiempo de marcar…') : 'Sacar carta') : 'Ya no quedan cartas';
     app.querySelector('#end').hidden = left.length !== 0;
     const hist = ids.filter(id => room.drawn?.[id] != null && id !== cur?.cardId).sort((a, b) => room.drawn[b] - room.drawn[a]);
     app.querySelector('#hist-n').textContent = hist.length;
@@ -79,7 +86,7 @@ export function renderHost(app, api, code) {
       const top = ranking(rankingInput(room)).slice(0, 5);
       app.querySelector('#top5').innerHTML = top.map((e, i) => `<li>${i + 1}. ${avatar(room.players[e.uid])}<span>${esc(room.players[e.uid]?.name)}</span><span class="hint">· ${e.missing === 1 ? 'falta 1' : `faltan ${e.missing}`}</span></li>`).join('');
     }
-    if (revealing) timer = setTimeout(renderGame, Math.max(50, cur.revealAt - api.serverNow() + 30));
+    if (revealing) timer = setTimeout(renderGame, Math.max(50, cur.revealAt + MIN_MARK_MS - api.serverNow() + 30));
   }
 
   async function onDraw() {
@@ -89,7 +96,7 @@ export function renderHost(app, api, code) {
     drawing = true; app.querySelector('#draw').disabled = true;
     const cardId = left[secureInt(left.length)];
     try { await api.drawCard(code, cardId, (room.turn || 0) + 1, api.serverNow() + (room.config.gritoMs ?? 3000)); }
-    catch (e) { console.error(e); toast('No se pudo sacar la carta. Revisa tu conexión.'); }
+    catch (e) { console.error(e); toast(e.message === 'turno-ocupado' ? 'Esa carta ya la sacó otra pantalla del anfitrión.' : 'No se pudo sacar la carta. Revisa tu conexión.'); }
     finally { drawing = false; if (room?.status === 'playing') renderGame(); }
   }
 
@@ -101,21 +108,27 @@ export function renderHost(app, api, code) {
       if (processing.has(key)) continue;
       processing.add(key);
       const verdict = evaluateClaim(room, uid);
-      if (verdict === 'win') { await finish(uid, 'loteria'); return; }
+      if (verdict === 'win') {
+        // Espera un momento por si alguien más llenó con la misma carta (no gana solo el de mejor internet).
+        if (!winTimer) winTimer = setTimeout(async () => { const ws = coWinners(room); await finish(ws[0], 'loteria', ws); }, CO_WIN_WINDOW_MS);
+        continue;
+      }
       if (verdict === 'blocked') { await api.dismissClaim(code, uid); continue; }
       await api.penalize(code, uid, (room.turn || 0) + FALSE_CLAIM_PENALTY);
       toast(`${room.players[uid]?.name || 'Alguien'} cantó lotería sin tener el tablero lleno.`);
     }
   }
 
-  async function finish(winnerUid, reason) {
+  async function finish(winnerUid, reason, winners = winnerUid ? [winnerUid] : []) {
     const rows = ranking(rankingInput(room), winnerUid || undefined);
+    // Los co-ganadores van primero en el podio.
+    rows.sort((a, b) => (winners.includes(b.uid) ? 1 : 0) - (winners.includes(a.uid) ? 1 : 0));
     await api.writeResults(code, {
-      winner: winnerUid || rows[0]?.uid || null, reason,
+      winner: winnerUid || rows[0]?.uid || null, winners, reason,
       podium: rows.slice(0, 3).map(r => r.uid),
       missing: Object.fromEntries(rows.map(r => [r.uid, r.missing])),
     });
   }
 
-  return () => { off(); cancelReveal(); clearTimeout(timer); };
+  return () => { off(); cancelReveal(); clearTimeout(timer); clearTimeout(winTimer); wake(); };
 }

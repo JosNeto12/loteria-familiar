@@ -53,7 +53,7 @@ export function renderHome(app, api, prefillCode, openCreate) {
           <label class="field">Tu nombre o sobrenombre<input id="join-name" class="input" maxlength="20" autocomplete="nickname" value="${esc(localStorage.getItem('loteria-name') || '')}"></label>
           <div class="field"><span>Tu foto de hoy (opcional)</span>
             <div class="selfie-preview">${photo ? avatar({ photo }, 'avatar-lg') : avatar({ name: document.getElementById?.('join-name')?.value || '?' }, 'avatar-lg')}
-              <label class="btn btn-soft btn-small">Tomar selfie<input id="join-photo" class="sr-only" type="file" accept="image/*" capture="user"></label></div></div>
+              <label class="btn btn-soft btn-small">Tomar o elegir foto<input id="join-photo" class="sr-only" type="file" accept="image/*"></label></div></div>
           <button id="join" class="btn btn-blue btn-big" type="submit" ${busy ? 'disabled' : ''}>Entrar</button>
           <button id="back" class="btn btn-soft" type="button">Volver</button>
         </form>` : ''}`;

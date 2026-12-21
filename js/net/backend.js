@@ -59,8 +59,11 @@ export class RoomApi {
   }
   setReady(code, ready) { return this.db.set(this.r(code, `players/${this.uid}/ready`), !!ready); }
   startGame(code) { return this.db.update(this.r(code), { status: 'playing' }); }
-  drawCard(code, cardId, turn, revealAt) {
-    return this.db.update(this.r(code), { [`drawn/${cardId}`]: turn, turn, current: { cardId, turn, revealAt } });
+  async drawCard(code, cardId, turn, revealAt) {
+    // Reserva el turno con una transacción: si otra pestaña del anfitrión ya lo sacó, no se duplica.
+    const { committed } = await this.db.transaction(this.r(code, 'turn'), cur => (cur || 0) === turn - 1 ? turn : undefined);
+    if (!committed) throw new Error('turno-ocupado');
+    await this.db.update(this.r(code), { [`drawn/${cardId}`]: turn, current: { cardId, turn, revealAt } });
   }
   async mark(code, n, cardId) {
     await this.db.set(this.r(code, `marks/${this.uid}/${bkey(n)}/${cardId}`), true);

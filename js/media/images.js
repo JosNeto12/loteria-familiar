@@ -8,11 +8,21 @@ export async function compressImage(blob, { w, h, maxBytes, fit = 'cover' }) {
   if (fit === 'contain') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
   ctx.drawImage(bmp, (w - dw) / 2, (h - dh) / 2, dw, dh);
   bmp.close?.();
-  for (let q = 0.85; q >= 0.4; q -= 0.1) {
-    const url = c.toDataURL('image/webp', q);
-    if (url.length * 0.75 <= maxBytes) return url;
+  for (const type of pickFormats(supportsWebp())) {
+    for (let q = 0.85; q >= 0.3; q -= 0.1) {
+      const url = c.toDataURL(type, q);
+      if (url.startsWith(`data:${type}`) && url.length * 0.75 <= maxBytes) return url;
+    }
   }
-  return c.toDataURL('image/jpeg', 0.5);
+  throw new Error('imagen-muy-grande');
+}
+
+/** Safari (iPhone) no exporta WebP desde canvas: ahí se usa JPEG directamente. */
+export const pickFormats = webp => webp ? ['image/webp', 'image/jpeg'] : ['image/jpeg'];
+let webpOk;
+function supportsWebp() {
+  if (webpOk === undefined) { const t = document.createElement('canvas'); t.width = t.height = 1; webpOk = t.toDataURL('image/webp').startsWith('data:image/webp'); }
+  return webpOk;
 }
 export const compressSelfie = f => compressImage(f, { w: 200, h: 200, maxBytes: 40000, fit: 'cover' });
 export const compressCard = f => compressImage(f, { w: 600, h: 900, maxBytes: 120000, fit: 'contain' });

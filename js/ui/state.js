@@ -40,3 +40,9 @@ export function rankingInput(room) {
     return { uid: p.uid, boards: v.boards.map(b => b.cards), marked: v.boards.map(b => b.marked), lastMarkAt: p.lastMarkAt };
   }).filter(p => p.boards.length);
 }
+
+/** Todos los que cantaron con tablero lleno (y sin penalidad), del más temprano al más tarde. */
+export function coWinners(room) {
+  return Object.entries(room.claims || {}).sort((a, b) => (a[1].at || 0) - (b[1].at || 0))
+    .map(([uid]) => uid).filter(uid => evaluateClaim(room, uid) === 'win');
+}

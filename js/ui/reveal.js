@@ -3,10 +3,10 @@ import { cardFace } from './common.js';
 
 /** Pinta la revelación en slot. Llama onRevealed() al voltear. Devuelve cancelador. */
 export function playReveal(slot, { card, cardId, revealAt, serverNow, onRevealed }) {
-  slot.innerHTML = `<div class="flip"><div class="face back" aria-hidden="true">¿?</div><div class="face front">${cardFace(card, cardId)}</div></div>`;
+  slot.innerHTML = `<div class="flip"><div class="face back" aria-hidden="true">¿?</div><div class="face front" aria-hidden="true">${cardFace(card, cardId)}</div></div>`;
   const flip = slot.firstElementChild;
   const wait = Math.max(0, revealAt - serverNow());
-  const go = () => { flip.classList.add('flipped'); slot.dataset.card = cardId; onRevealed?.(); };
+  const go = () => { flip.classList.add('flipped'); flip.querySelector('.front').removeAttribute('aria-hidden'); slot.dataset.card = cardId; onRevealed?.(); };
   slot.removeAttribute('data-card');
   if (wait === 0) { flip.style.transition = 'none'; go(); return () => {}; }
   const t = setTimeout(go, wait);

@@ -64,7 +64,18 @@
             },
             ".validate": "newData.hasChildren(['name'])",
             "lastMarkAt": {
-              ".validate": "newData.isNumber() && newData.val() <= now"
+              ".validate": "newData.val() === now || newData.val() === data.val()"
+            },
+            "joinedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "boards": {
+              "$i": {
+                ".validate": "newData.isNumber()"
+              }
+            },
+            "$other": {
+              ".validate": false
             }
           }
         },

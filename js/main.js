@@ -18,11 +18,17 @@ async function route() {
   catch (e) { console.error(e); app.innerHTML = '<div class="panel stack"><h2>Sin conexión</h2><p>No pudimos conectar con el servidor del juego. Revisa tu internet y recarga la página.</p></div>'; return; }
   const [, kind, code] = (location.hash || '#/').split('/');
   const c = (code || '').toUpperCase();
-  if (kind === 'host' && c) cleanup = renderHost(app, api, c);
-  else if (kind === 'play' && c) cleanup = renderPlayer(app, api, c);
+  const okCode = /^[A-Z]{5}$/.test(c);
+  if (kind === 'host' && okCode) cleanup = renderHost(app, api, c);
+  else if (kind === 'play' && okCode) cleanup = renderPlayer(app, api, c);
   else if (kind === 'mod') cleanup = renderCreator(app);
-  else cleanup = renderHome(app, api, kind === 'join' ? c : '', kind === 'create');
+  else cleanup = renderHome(app, api, kind === 'join' && okCode ? c : '', kind === 'create');
 }
 window.addEventListener('hashchange', route);
-window.addEventListener('unhandledrejection', e => { console.error(e.reason); toast('Algo falló: ' + (e.reason?.message || 'intenta de nuevo')); });
+const FRIENDLY = [[/permission.denied/i, 'Esa acción ya no se permite (quizá la carta ya cambió).'], [/network|offline|disconnected/i, 'Sin conexión. Revisa tu internet.'], [/turno-ocupado/, 'Esa carta ya la sacó otra pantalla del anfitrión.']];
+window.addEventListener('unhandledrejection', e => {
+  console.error(e.reason);
+  const msg = String(e.reason?.code || e.reason?.message || '');
+  toast((FRIENDLY.find(([re]) => re.test(msg)) || [, 'Algo falló. Intenta de nuevo.'])[1]);
+});
 route();

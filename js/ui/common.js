@@ -15,16 +15,19 @@ export function toast(msg, ms = 2600) {
 export function cardFace(card, id) {
   if (!card) return '';
   const img = safeImg(card.img);
-  const art = img ? `<img src="${img}" alt="">` : `<span class="glyph" aria-hidden="true">${esc(card.name.replace(/^(El|La|Los|Las)\s+/i, '').charAt(0))}</span>`;
-  return `<div class="lcard${img ? ' has-img' : ''}" role="img" aria-label="${esc(card.name)}, número ${card.n}" data-card-face="${esc(id)}">
-    <span class="num">${card.n}</span><div class="art" style="background:${img ? '#fff' : colorFor(card.n)}">${art}</div><span class="cname">${esc(card.name)}</span></div>`;
+  const art = img ? `<img src="${img}" alt="">` : `<span class="glyph" aria-hidden="true">${esc(initial(card.name.replace(/^(El|La|Los|Las)\s+/i, '')))}</span>`;
+  return `<div class="lcard${img ? ' has-img' : ''}" role="img" aria-label="${esc(card.name)}, número ${esc(card.n)}" data-card-face="${esc(id)}">
+    <span class="num">${esc(card.n)}</span><div class="art" style="background:${img ? '#fff' : colorFor(Number(card.n) || 0)}">${art}</div><span class="cname">${esc(card.name)}</span></div>`;
 }
+
+/** Primera letra visible (respeta emojis y acentos). */
+export const initial = name => (Array.from(String(name || '').trim())[0] || '?').toLocaleUpperCase('es');
 
 export function avatar(p, cls = '') {
   const img = safeImg(p?.photo);
   if (img) return `<img class="avatar ${cls}" src="${img}" alt="">`;
   const name = p?.name || '?';
-  return `<span class="avatar ${cls}" aria-hidden="true" style="background:${colorFor(name.charCodeAt(0))}">${esc(name.charAt(0).toUpperCase())}</span>`;
+  return `<span class="avatar ${cls}" aria-hidden="true" style="background:${colorFor(name.codePointAt(0))}">${esc(initial(name))}</span>`;
 }
 
 export const ICON = {
@@ -36,3 +39,12 @@ export const ICON = {
 export const ruleLabel = r => r === 'familiar' ? 'Reglas familiares' : 'Reglas de cantina';
 export const cardIds = deck => Object.keys(deck?.cards || {}).sort((a, b) => deck.cards[a].n - deck.cards[b].n);
 export const isFake = () => new URLSearchParams(location.search).has('fake');
+
+/** Mantiene la pantalla encendida durante la partida (si el navegador lo permite). Devuelve cómo soltarlo. */
+export function keepAwake() {
+  let lock = null, on = true;
+  const req = async () => { try { if (on && document.visibilityState === 'visible' && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch { /* sin permiso o sin soporte */ } };
+  const vis = () => { if (document.visibilityState === 'visible') req(); };
+  document.addEventListener('visibilitychange', vis); req();
+  return () => { on = false; document.removeEventListener('visibilitychange', vis); lock?.release?.().catch(() => {}); };
+}

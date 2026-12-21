@@ -1,4 +1,4 @@
-import { esc, toast, ruleLabel, ICON, avatar, isFake, safeImg } from './common.js';
+import { esc, toast, ruleLabel, ICON, avatar, isFake, safeImg, keepAwake } from './common.js';
 import { playerLobbyHTML, bindPlayerLobby } from './lobby.js';
 import { playerView } from './state.js';
 import { canMark, canClaim, isComplete } from '../logic/rules.js';
@@ -20,6 +20,7 @@ export function renderPlayer(app, api, code) {
   let lastPenalty = null, claimedTurn = null, pending = new Set(), musicOpen = false;
 
   const off = api.watchRoom(code, r => { room = r; render(); });
+  const wake = keepAwake();
   if (isFake()) window.__forceClaim = () => api.claimLoteria(code);
 
   function render() {
@@ -45,7 +46,8 @@ export function renderPlayer(app, api, code) {
     const penalty = room.penalties?.[uid] ?? 0;
     if (lastPenalty !== null && penalty > lastPenalty) toast(`¡Lotería falsa! No puedes cantar por ${penalty - turn} turnos.`, 4000);
     lastPenalty = penalty;
-    const anyComplete = v.boards.some(b => isComplete(b.cards, b.marked));
+    // Solo cuentan marcas ya confirmadas por el servidor (evita penalidades injustas si la última llegó tarde).
+    const anyComplete = v.boards.some(b => isComplete(b.cards, b.marked) && !b.cards.some(c => pending.has(b.n + ':' + c)));
     const bellOn = anyComplete && canClaim({ blockedUntilTurn: penalty, currentTurn: turn }) && claimedTurn !== turn;
     const me = room.players[uid];
 
@@ -58,7 +60,8 @@ export function renderPlayer(app, api, code) {
           <div class="stack" style="gap:6px;min-width:0;flex:1"><span class="eyebrow" id="count"></span><p class="grito" id="grito"></p><span class="hint" id="now-hint"></span></div></section>
         <div id="tabs" class="tabs" role="tablist"></div>
         <div class="row between"><h3 id="board-title"></h3><span class="hint" id="missing" style="color:var(--blue);font-family:var(--display);font-size:16px"></span></div>
-        <div id="board"></div>
+        <div id="board" role="tabpanel"></div>
+        <p id="penalty-note" class="warn" hidden></p>
         <button id="bell" class="btn btn-blue btn-big">${ICON.bell}<span>¡LOTERÍA!</span></button>
         <div id="player-music">${playerMusicHTML(room.config.music, musicOpen)}</div></div>`;
       bindMusic();
@@ -82,11 +85,14 @@ export function renderPlayer(app, api, code) {
     }
     const falta = n => n === 1 ? 'falta 1' : `faltan ${n}`;
     app.querySelector('#count').textContent = cur ? `Carta ${turn} de ${room.deck.meta.count}` : '';
-    const tabsHTML = v.boards.length > 1 ? v.boards.map(b => `<button class="tab" role="tab" data-b="${b.n}" aria-selected="${b.n === activeBoard}">Tablero ${b.n} · ${falta(b.missing)}</button>`).join('') : '';
+    const tabsHTML = v.boards.length > 1 ? v.boards.map(b => `<button class="tab" role="tab" data-b="${b.n}" aria-controls="board" aria-selected="${b.n === activeBoard}">Tablero ${b.n} · ${falta(b.missing)}</button>`).join('') : '';
     const tabs = app.querySelector('#tabs'); if (tabs.innerHTML !== tabsHTML) tabs.innerHTML = tabsHTML;
     app.querySelector('#board-title').textContent = `Tu tablero · Nº ${board.n}`;
     app.querySelector('#missing').textContent = board.missing ? `Te ${falta(board.missing)}` : '¡Lleno!';
     patchBoard(app.querySelector('#board'), board, turn, cur);
+    const blocked = penalty > 0 && turn <= penalty;
+    const pn = app.querySelector('#penalty-note'); pn.hidden = !blocked;
+    if (blocked) pn.textContent = `Bloqueado hasta la carta ${penalty + 1} por cantar lotería sin tener el tablero lleno.`;
     const bell = app.querySelector('#bell'); bell.disabled = !bellOn;
     bell.setAttribute('aria-label', bellOn ? 'Cantar lotería' : (penalty >= turn && penalty > 0 ? `Lotería bloqueada hasta la carta ${penalty + 1}` : 'Lotería: se activa al llenar el tablero'));
   }
@@ -146,5 +152,5 @@ export function renderPlayer(app, api, code) {
     try { await api.claimLoteria(code); } catch { claimedTurn = null; toast('No se pudo enviar. Intenta de nuevo.'); renderGame(); }
   }
 
-  return () => { off(); cancelReveal(); delete window.__forceClaim; };
+  return () => { off(); cancelReveal(); wake(); delete window.__forceClaim; };
 }
