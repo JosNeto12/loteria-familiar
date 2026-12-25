@@ -60,7 +60,8 @@
               ".validate": "newData.isString() && newData.val().length < 60000"
             },
             "ready": {
-              ".validate": "newData.isBoolean()"
+              ".validate": "newData.isBoolean()",
+              ".write": "newData.val() === false && root.child('rooms/'+$code+'/host').val() === auth.uid"
             },
             ".validate": "newData.hasChildren(['name'])",
             "lastMarkAt": {
@@ -85,7 +86,8 @@
             "at": {
               ".validate": "newData.val() === now"
             }
-          }
+          },
+          ".write": "!newData.exists() && data.parent().child('host').val() === auth.uid"
         },
         "marks": {
           "$uid": {
@@ -94,7 +96,18 @@
                 ".write": "$uid === auth.uid && !data.exists() && newData.val() === true && root.child('rooms/'+$code+'/status').val() === 'playing' && root.child('rooms/'+$code+'/boardClaims/'+$b).val() === auth.uid && root.child('rooms/'+$code+'/drawn/'+$card).exists() && ((root.child('rooms/'+$code+'/drawn/'+$card).val() === root.child('rooms/'+$code+'/turn').val() && now + 500 >= root.child('rooms/'+$code+'/current/revealAt').val()) || (root.child('rooms/'+$code+'/config/rule').val() === 'familiar' && root.child('rooms/'+$code+'/turn').val() >= root.child('rooms/'+$code+'/drawn/'+$card).val() + 2))"
               }
             }
+          },
+          ".write": "!newData.exists() && data.parent().child('host').val() === auth.uid"
+        },
+        "wins": {
+          ".write": "data.parent().child('host').val() === auth.uid",
+          "$uid": {
+            ".validate": "newData.isNumber()"
           }
+        },
+        "round": {
+          ".write": "data.parent().child('host').val() === auth.uid",
+          ".validate": "newData.isNumber()"
         }
       }
     }

@@ -5,6 +5,8 @@ export const THEMES = {
   finanio: 'Fin de año',
   cumple: 'Cumpleaños',
 };
+import { L } from './i18n.js';
+export const themeLabel = k => ({ casual: L('Casual', 'Casual'), navidad: L('Navideño', 'Christmas'), finanio: L('Fin de año', "New Year's Eve"), cumple: L('Cumpleaños', 'Birthday') }[k] || k);
 const MODE_KEY = 'loteria-mode';
 const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 
@@ -23,7 +25,7 @@ export function applyMode() {
   if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#FFF7ED';
   document.querySelectorAll('#mode-toggle').forEach(b => {
     b.setAttribute('aria-pressed', String(m === 'dark'));
-    b.setAttribute('aria-label', m === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+    b.setAttribute('aria-label', m === 'dark' ? L('Cambiar a modo claro', 'Switch to light mode') : L('Cambiar a modo oscuro', 'Switch to dark mode'));
     b.innerHTML = m === 'dark' ? SUN : MOON;
   });
 }

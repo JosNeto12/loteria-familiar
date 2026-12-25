@@ -76,5 +76,14 @@ export class RoomApi {
   }
   dismissClaim(code, uid) { return this.db.set(this.r(code, `claims/${uid}`), null); }
   writeResults(code, results) { return this.db.update(this.r(code), { results, status: 'ended' }); }
+  /** "Jugar de nuevo": limpia la partida, conserva jugadores y tableros, suma la victoria. */
+  async playAgain(code) {
+    const room = await this.getRoom(code); if (!room) return;
+    const winners = room.results?.reason === 'loteria' ? (room.results.winners?.length ? room.results.winners : [room.results.winner].filter(Boolean)) : [];
+    const ops = { status: 'lobby', turn: 0, round: (room.round || 1) + 1, drawn: null, current: null, marks: null, claims: null, results: null, penalties: null };
+    for (const uid of winners) ops[`wins/${uid}`] = (room.wins?.[uid] || 0) + 1;
+    for (const uid of Object.keys(room.players || {})) ops[`players/${uid}/ready`] = false;
+    await this.db.update(this.r(code), ops);
+  }
   async closeRoom(code) { await this.db.set(this.r(code), null); await this.db.set(`roomIndex/${code}`, null); }
 }

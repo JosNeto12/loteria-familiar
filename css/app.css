@@ -207,3 +207,27 @@ label.field{display:flex;flex-direction:column;gap:6px;font:600 14px/20px var(--
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 .tabs:empty{display:none}
 [hidden]{display:none!important}
+/* ===== v2: idioma, invitar, ranking, Papá Trunca ===== */
+.lang-btn{font:700 13px/1 var(--mono);letter-spacing:.5px}
+.lcard .ctrans{font:400 9px/1.1 var(--body);color:#404941;text-align:center;font-style:italic}
+.tile .ttrans{font:400 10px/1.1 var(--body);color:var(--on-surface-variant);font-style:italic;margin-top:-2px}
+.cardtrans{font:400 14px/18px var(--body);font-style:italic;color:var(--on-surface-variant)}
+.cardtrans:empty{display:none}
+.invite-actions{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.invite-actions .btn{padding:0 8px}
+.switch{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border:1px dashed var(--outline);border-radius:var(--r);font-size:14px;cursor:pointer}
+.switch input{width:22px;height:22px;accent-color:var(--secondary);flex:none}
+.trunca-opt{align-items:flex-start;padding:10px 12px;border:1px dashed var(--outline);border-radius:var(--r)}
+.trunca-opt input{margin-top:2px}
+.wins{display:inline-block;font:600 11px/16px var(--mono);background:var(--gold);color:#1B1C1A;border-radius:999px;padding:0 7px;vertical-align:middle}
+.ranking{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rank-row{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--outline-variant);border-radius:var(--r);transition:background-color .2s}
+.rank-row.close{border-color:var(--secondary);background:color-mix(in srgb,var(--secondary) 8%,transparent)}
+.rank-row .pos{width:22px;text-align:center;font-size:15px;color:var(--on-surface-variant)}
+.rank-row .rank-main{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rank-row .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-row .miss{font-size:18px;min-width:28px;text-align:right;color:var(--primary)}
+.rank-row .hot{font:700 12px/16px var(--body);color:var(--on-secondary);background:var(--secondary);border-radius:999px;padding:1px 8px}
+.rank-row .warm{font:600 12px/16px var(--body);color:var(--secondary)}
+.bar{height:6px;border-radius:999px;background:var(--surface-high);overflow:hidden}
+.bar span{display:block;height:100%;background:var(--primary);border-radius:999px;transition:width .3s}

@@ -8,6 +8,7 @@ export function buildMod(meta, cards) {
   const files = {};
   const cartas = cards.map((c, i) => {
     const n = i + 1, out = { n, nombre: String(c.name ?? '').trim().slice(0, 40), grito: String(c.grito ?? '').trim().slice(0, 140) };
+    const en = String(c.name_en ?? '').trim().slice(0, 40); if (en) out.nombre_en = en;
     const m = /^data:image\/([a-z]+);base64,(.+)$/.exec(c.img || '');
     if (m && EXT[m[1]]) { out.img = `cartas/${pad(n)}.${EXT[m[1]]}`; files[out.img] = m[2]; }
     return out;
