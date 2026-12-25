@@ -289,3 +289,11 @@ label.field{display:flex;flex-direction:column;gap:6px;font:600 14px/20px var(--
 .pl-row:last-child{border-bottom:0}
 .pl-row .avatar{width:28px;height:28px;font-size:13px}
 .pl-row .name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Cartas que no han salido: grises y opacas; a color cuando salen o se marcan */
+.tile.unseen .tart{filter:grayscale(1);opacity:.4;transition:filter .3s ease-out,opacity .3s ease-out}
+.tile.unseen .tname{color:var(--on-surface-variant)}
+.tile.unseen{background:var(--surface-low)}
+.rules-box{gap:6px}
+.rules-box h3{font-size:16px;line-height:22px}
+.rules-box ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:18px;color:var(--on-surface-variant)}
+#full-ranking .rank-row{margin-top:6px}#full-ranking .rank-row .name{flex:1}

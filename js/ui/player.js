@@ -1,3 +1,4 @@
+import { FALSE_CLAIM_PENALTY } from '../logic/rules.js';
 import { esc, toast, ruleLabel, ICON, isFake, keepAwake, initial, colorFor, cardImg, avatar } from './common.js';
 import { BOARD_SIZE } from '../logic/boards.js';
 import { playerLobbyHTML, bindPlayerLobby, headerHTML } from './lobby.js';
@@ -81,6 +82,7 @@ export function renderPlayer(app, api, code) {
             <div id="board" role="tabpanel" aria-label="${L('Tablero 4 por 4', '4 by 4 board')}"></div>
             <p id="penalty-note" class="warn" hidden></p>
             <button id="bell" class="btn btn-orange btn-big">${ICON.campaign}<span>${L('¡Cantar Lotería!', 'Call Lotería!')}</span></button>
+            ${rulesBoxHTML(room.config)}
             <div id="player-music">${playerMusicHTML(room.config.music, musicOpen)}</div>
           </div>
         </div></div>`;
@@ -129,6 +131,19 @@ export function renderPlayer(app, api, code) {
     bell.setAttribute('aria-label', bellOn ? L('Cantar lotería', 'Call lotería') : (blocked ? L(`Lotería bloqueada hasta la carta ${penalty + 1}`, `Lotería blocked until card ${penalty + 1}`) : L('Lotería: se activa al llenar el tablero', 'Lotería: turns on when your board is full')));
   }
 
+  function rulesBoxHTML(cfg) {
+    const fam = cfg.rule === 'familiar', bp = cfg.boardsPerPlayer || 1, sec = Math.round((cfg.gritoMs ?? 3000) / 1000);
+    const li = [
+      fam ? L('Si no marcas la carta a tiempo, queda bloqueada un turno y después la puedes marcar.', "If you don't mark a card in time, it's locked for one turn and then you can mark it.")
+          : L('Si no marcas la carta antes de que salga la siguiente, la pierdes.', "If you don't mark a card before the next one is called, you lose it."),
+      L(`Gana quien llene su tablero de 16 cartas y cante ¡Lotería!`, 'Whoever fills their 16-card board and calls Lotería! wins.'),
+      L(`Si cantas Lotería sin tener el tablero lleno, no puedes volver a cantar por ${FALSE_CLAIM_PENALTY} cartas.`, `Call Lotería without a full board and you can't call again for ${FALSE_CLAIM_PENALTY} cards.`),
+      bp > 1 ? L(`Cada jugador puede jugar hasta ${bp} tableros.`, `Each player can play up to ${bp} boards.`) : L('Un tablero por jugador.', 'One board per player.'),
+      sec ? L(`Primero se canta el verso y ${sec} s después se voltea la carta.`, `The verse is sung first and the card flips ${sec} s later.`) : L('La carta se voltea al instante.', 'The card flips right away.'),
+    ];
+    return `<section id="rules-box" class="panel stack rules-box" aria-label="${L('Reglas de esta sala', 'Rules for this room')}"><h3>${ruleLabel(cfg.rule)}</h3><ul>${li.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
+  }
+
   function renderPlayersBox() {
     const ps = Object.entries(room.players || {}).map(([u, p]) => {
       const bs = playerView(room, u).boards; const best = bs.length ? Math.min(...bs.map(b => b.missing)) : BOARD_SIZE;
@@ -169,6 +184,9 @@ export function renderPlayer(app, api, code) {
     const d = room.drawn?.[id];
     const marked = board.marked.has(id) || pending.has(board.n + ':' + id);
     let cls = 'tile', extra = '', state = L('sin salir', 'not called');
+    // Sin spoiler: la carta en turno sigue gris hasta que se ilumina (2 s después del volteo).
+    const hinted = cur?.cardId === id && api.serverNow() >= cur.revealAt + HINT_MS;
+    if (!marked && (d == null || (d === turn && !hinted))) cls += ' unseen';
     if (marked) { cls += ' marked'; extra = `<span class="token">${ICON.check}</span>`; state = L('marcada', 'marked'); }
     else if (d != null && d !== turn) {
       if (room.config.rule === 'cantina') { cls += ' missed'; extra = `<span class="lock">${ICON.lock}</span>`; state = L('perdida', 'lost'); }
@@ -176,7 +194,7 @@ export function renderPlayer(app, api, code) {
       else { cls += ' current'; extra = `<span class="flag">${L('Pendiente', 'Pending')}</span>`; state = L('pendiente', 'pending'); }
     }
     // Sin spoiler: la casilla no se ilumina hasta 2 s después del volteo.
-    if (!marked && cur?.cardId === id && api.serverNow() >= cur.revealAt + HINT_MS) { cls += ' current'; extra = `<span class="flag">${L('¡Salió!', "It's out!")}</span>`; state = L('en turno', 'called now'); }
+    if (!marked && hinted) { cls += ' current'; extra = `<span class="flag">${L('¡Salió!', "It's out!")}</span>`; state = L('en turno', 'called now'); }
     return { cls, extra, state };
   }
 

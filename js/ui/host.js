@@ -196,6 +196,7 @@ export function renderHost(app, api, code) {
     await api.writeResults(code, {
       winner: winnerUid || rows[0]?.uid || null, winners, reason,
       podium: rows.slice(0, 3).map(r => r.uid),
+      order: rows.map(r => r.uid),
       missing: Object.fromEntries(rows.map(r => [r.uid, r.missing])),
     });
   }

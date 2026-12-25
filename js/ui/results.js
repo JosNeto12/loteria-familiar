@@ -19,5 +19,15 @@ export function resultsHTML(room) {
         return `<div class="place" data-place="${i + 1}">${avatar(p, i === 0 ? 'avatar-lg' : '')}<span class="name">${esc(p.name)}</span>
           <span class="hint">${winners.includes(uid) ? L('¡Llenó su tablero!', 'Filled the board!') : falta(miss)}</span><div class="step">${i + 1}.º</div></div>`;
       }).join('')}</div>
+      ${restHTML(r, players, falta)}
     </section>`;
+}
+
+/** Clasificación del 4.º lugar en adelante, bajo el podio. */
+function restHTML(r, players, falta) {
+  const order = (r.order?.length ? r.order : Object.keys(r.missing || {}).sort((a, b) => (r.missing[a] ?? 99) - (r.missing[b] ?? 99)))
+    .filter(u => players[u] && !(r.podium || []).slice(0, 3).includes(u));
+  if (!order.length) return '';
+  return `<div id="full-ranking" class="stack" style="gap:0;text-align:left"><h3 style="margin:8px 0 4px">${L('Clasificación', 'Standings')}</h3>
+    ${order.map((u, i) => `<div class="rank-row"><span class="mono pos">${i + 4}.º</span>${avatar(players[u])}<span class="name">${esc(players[u].name)}</span><span class="hint">${falta(r.missing?.[u] ?? 0)}</span></div>`).join('')}</div>`;
 }
