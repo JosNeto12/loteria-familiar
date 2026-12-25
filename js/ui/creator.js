@@ -66,7 +66,7 @@ export function renderCreator(app) {
   function drawList() {
     list.innerHTML = cards.map((c, i) => `
       <article class="panel mod-card" data-id="${c.id}" style="display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start">
-        <div>${cardFace({ n: i + 1, name: c.name || 'Sin nombre', img: c.img }, 'p' + c.id)}</div>
+        <div>${cardFace({ n: i + 1, name: c.name || L('Sin nombre', 'No name'), img: c.img }, 'p' + c.id)}</div>
         <div class="stack" style="gap:8px">
           <label class="field">${L('Carta', 'Card')} ${i + 1} · ${L('nombre', 'name')}<input class="input mod-cname" maxlength="40" value="${esc(c.name)}"></label>
           <label class="field">${L('Nombre en inglés (opcional)', 'English name (optional)')}<input class="input mod-cname-en" maxlength="40" value="${esc(c.name_en || '')}" placeholder="The Sun of the House"></label>

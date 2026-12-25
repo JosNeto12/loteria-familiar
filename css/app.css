@@ -231,3 +231,61 @@ label.field{display:flex;flex-direction:column;gap:6px;font:600 14px/20px var(--
 .rank-row .warm{font:600 12px/16px var(--body);color:var(--secondary)}
 .bar{height:6px;border-radius:999px;background:var(--surface-high);overflow:hidden}
 .bar span{display:block;height:100%;background:var(--primary);border-radius:999px;transition:width .3s}
+/* ===== v3: diseño "Lotería Navideña" con cartas ilustradas ===== */
+#app{max-width:448px}
+@media (min-width:900px){#app{max-width:1120px;padding:24px 32px}}
+.brandbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0 12px;border-bottom:1px solid var(--outline-variant)}
+.brandbar .logo{width:36px;height:36px;border-radius:var(--r);background:var(--primary);color:var(--on-primary);display:grid;place-items:center;flex:none}
+.brandbar .titles{display:flex;flex-direction:column;min-width:0}
+.brandbar .brand{font:600 20px/26px var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brandbar .sub{font-size:12px;line-height:16px;color:var(--on-surface-variant)}
+.hero h1{font-size:30px;line-height:36px;color:var(--on-surface)}
+@media (min-width:900px){.hero h1{font-size:44px;line-height:52px}}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--outline-variant);border-radius:var(--r)}
+.seg-btn{min-height:40px;border:0;border-radius:6px;background:transparent;font:600 15px/20px var(--body);color:var(--on-surface-variant)}
+.seg-btn[aria-selected="true"]{background:var(--surface-lowest);color:var(--primary);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+[data-mode="dark"] .seg-btn[aria-selected="true"]{background:var(--surface-high)}
+.code-box{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;background:var(--surface-low);border:1px solid var(--outline-variant);border-radius:var(--r)}
+.code-box .label{font:600 13px/18px var(--body);color:var(--on-surface-variant)}
+.code-mono{font:700 22px/28px var(--mono);letter-spacing:2px;color:var(--primary)}
+.more{border:1px solid var(--outline-variant);border-radius:var(--r);padding:0 14px}
+.more>summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font:600 14px/20px var(--body);color:var(--on-surface-variant)}
+/* Selector de tableros con imagen */
+.board-picker{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (min-width:900px){.board-picker{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.board-num{position:relative;min-height:0;padding:6px;display:flex;flex-direction:column;gap:6px;text-align:left;border-radius:var(--r-md);font:inherit}
+.board-num .bthumb{aspect-ratio:2/3;width:100%;border-radius:var(--r-sm);overflow:hidden;display:grid;place-items:center}
+.board-num .bthumb img{width:100%;height:100%;object-fit:cover}
+.board-num .bthumb .g{font:700 28px/1 var(--display);color:#fff}
+.board-num .bmeta{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.board-num .bname{font:600 13px/16px var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board-num .bno{font-size:11px;color:var(--on-surface-variant)}
+.board-num[aria-pressed="true"]{background:var(--surface-lowest);color:var(--on-surface);border:2px solid var(--primary);padding:5px}
+.board-num[aria-pressed="true"] .bno{color:var(--primary)}
+.board-num:disabled{opacity:.5}
+.board-num .btaken{position:absolute;top:10px;left:10px;font:600 10px/14px var(--body);background:var(--on-surface);color:var(--bg);padding:1px 6px;border-radius:999px}
+/* Casillas con imagen */
+.tile.has-img .tn{display:none}
+.tile.has-img .tart{height:auto;aspect-ratio:4/3;flex:1}
+.tile.has-img .tart img{object-position:center 40%}
+.now .slot .lcard.has-img{border:1px solid var(--outline-variant)}
+/* Pantalla de juego en escritorio */
+.play-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.desk-only{display:none}
+@media (min-width:900px){
+  .play-grid{grid-template-columns:340px minmax(0,1fr);gap:32px;align-items:start}
+  .desk-only{display:flex}.mob-only{display:none}
+  .side .now{flex-direction:column;text-align:center;padding:24px}
+  .side .now .slot{width:180px}
+  .side .now .info{align-items:center}
+  .side .now .cardtitle{font-size:32px;line-height:40px;white-space:normal}
+  .board-head{justify-content:space-between;align-items:flex-end}
+  #board{gap:12px}
+  .tile{min-height:140px}
+  #bell{position:static}
+}
+.players-box{flex-direction:column}
+.pl-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--outline-variant)}
+.pl-row:last-child{border-bottom:0}
+.pl-row .avatar{width:28px;height:28px;font-size:13px}
+.pl-row .name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

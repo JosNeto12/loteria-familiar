@@ -1,4 +1,4 @@
-import { esc, avatar, ruleLabel, toast, ICON, cardIds, cardFace, inviteHTML, bindInvite } from './common.js';
+import { esc, avatar, ruleLabel, toast, ICON, cardIds, cardFace, inviteHTML, bindInvite, cardImg, colorFor, initial } from './common.js';
 import { modeToggleHTML } from './theme.js';
 import { L, langToggleHTML } from './i18n.js';
 import { hostMusicHTML } from './music.js';
@@ -55,13 +55,17 @@ export function playerLobbyHTML(room, uid, previewN, code, editing) {
   const mine = ownedBoards(room, uid);
   const max = room.config.boardsPerPlayer;
   const claims = room.boardClaims || {};
+  const ids = cardIds(room.deck);
   const nums = Array.from({ length: MAX_BOARDS }, (_, i) => i + 1).map(n => {
     const owner = claims['b' + n]; const isMine = owner === uid;
     const taken = owner && !isMine;
-    return `<button class="board-num" data-n="${n}" aria-pressed="${isMine}" ${taken || me.ready ? 'disabled' : ''} aria-label="${L('Tablero', 'Board')} ${n}${taken ? L(', ocupado', ', taken') : ''}">${n}</button>`;
+    const lead = room.deck.cards[boardFor(room.config.seed, n, ids)[0]];
+    const img = cardImg(lead, true);
+    return `<button class="board-num" data-n="${n}" aria-pressed="${isMine}" ${taken || me.ready ? 'disabled' : ''} aria-label="${L('Tablero', 'Board')} ${n}, ${esc(lead.name)}${taken ? L(', ocupado', ', taken') : ''}">
+      <span class="bthumb" style="background:${img ? 'transparent' : colorFor(lead.n)}">${img ? `<img src="${img}" alt="" loading="lazy" decoding="async">` : `<span class="g">${esc(initial(lead.name.replace(/^(El|La|Los|Las)\s+/i, '')))}</span>`}</span>
+      <span class="bmeta"><span class="bname">${esc(lead.name)}</span><span class="bno mono">#${String(n).padStart(2, '0')}</span></span>${taken ? `<span class="btaken">${L('Ocupado', 'Taken')}</span>` : ''}</button>`;
   }).join('');
   const pv = mine.includes(previewN) ? previewN : mine[0];
-  const ids = cardIds(room.deck);
   const players = allPlayers(room);
   return `
     ${headerHTML(code, `${ruleLabel(room.config.rule)}${room.round > 1 ? ` · ${L('Partida', 'Game')} ${room.round}` : ''}`)}
@@ -71,10 +75,14 @@ export function playerLobbyHTML(room, uid, previewN, code, editing) {
         <label class="field">${L('Nombre o sobrenombre', 'Name or nickname')}<input id="edit-name" class="input" maxlength="20" value="${esc(me.name)}"></label>
         <div class="row"><label class="btn btn-soft btn-small">${L('Cambiar foto', 'Change photo')}<input id="edit-photo" class="sr-only" type="file" accept="image/*"></label>
         <button id="edit-save" class="btn btn-blue btn-small" type="submit">${L('Guardar', 'Save')}</button></div></form>` : ''}
-      <p class="hint">${max === 1 ? L('Elige tu tablero', 'Pick your board') : L(`Elige hasta ${max} tableros`, `Pick up to ${max} boards`)} (${mine.length}/${max}). ${L('Los grises con borde punteado ya los tomó alguien.', 'Grey dashed ones are already taken.')}</p>
+      </section>
+    <section class="stack" aria-label="${L('Escoge tu tablero', 'Pick your board')}">
+      <div class="row between" style="align-items:flex-end"><div class="stack" style="gap:2px"><h2>${L('Escoge tu tablero', 'Pick your board')}</h2>
+        <span class="hint">${max === 1 ? '' : L(`Hasta ${max} tableros · `, `Up to ${max} boards · `)}${L('Elegido', 'Picked')}: <strong style="color:var(--primary)">${mine.length ? mine.map(n => esc(room.deck.cards[boardFor(room.config.seed, n, ids)[0]].name)).join(', ') : '—'}</strong></span></div>
+        <button id="random-board" class="btn btn-soft btn-small" type="button" ${me.ready ? 'disabled' : ''}>${ICON.shuffle}${L('Azar', 'Random')}</button></div>
       <div class="board-picker">${nums}</div></section>
     ${pv ? `<section class="panel stack" aria-label="${L('Vista previa', 'Preview')}"><h3 id="preview-title">${L('Tablero', 'Board')} Nº ${pv}</h3>
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">${boardFor(room.config.seed, pv, ids).map(id => cardFace(room.deck.cards[id], id)).join('')}</div></section>` : ''}
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">${boardFor(room.config.seed, pv, ids).map(id => cardFace(room.deck.cards[id], id, true)).join('')}</div></section>` : ''}
     <button id="ready" class="btn ${me.ready ? 'btn-soft' : 'btn-blue'} btn-big" aria-pressed="${!!me.ready}" ${mine.length ? '' : 'disabled'}>${me.ready ? L('¡Listo! (tocar para cambiar)', 'Ready! (tap to change)') : L('Listo', 'Ready')}</button>
     ${inviteHTML(code, L('Invita a más jugadores', 'Invite more players'))}
     <section class="panel stack" aria-label="${L('En la sala', 'In the room')}"><h3>${L('En la sala', 'In the room')} (${players.length})</h3>
@@ -96,6 +104,10 @@ export function bindPlayerLobby(app, api, code, room, uid, setPreview, setEditin
     else setPreview(n);
   }));
   app.querySelector('#ready')?.addEventListener('click', () => api.setReady(code, !room.players[uid].ready));
+  app.querySelector('#random-board')?.addEventListener('click', () => {
+    const free = [...app.querySelectorAll('.board-num:not([disabled])')].filter(b => b.getAttribute('aria-pressed') !== 'true');
+    free[Math.floor(Math.random() * free.length)]?.click();
+  });
   app.querySelector('#edit-me')?.addEventListener('click', () => setEditing(e => !e));
   let photo = null;
   app.querySelector('#edit-photo')?.addEventListener('change', async e => {

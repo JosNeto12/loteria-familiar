@@ -116,7 +116,7 @@ export function renderHost(app, api, code) {
     const hist = ids.filter(id => room.drawn?.[id] != null && id !== cur?.cardId).sort((a, b) => room.drawn[b] - room.drawn[a]);
     app.querySelector('#hist-n').textContent = hist.length;
     const he = app.querySelector('#history');
-    if (he.dataset.n !== String(hist.length)) { he.dataset.n = hist.length; he.innerHTML = hist.map(id => cardFace(room.deck.cards[id], id)).join(''); }
+    if (he.dataset.n !== String(hist.length)) { he.dataset.n = hist.length; he.innerHTML = hist.map(id => cardFace(room.deck.cards[id], id, true)).join(''); }
     if (room.config.showTop5 !== false) renderRanking();
     if (truncaOn) renderTrunca(left);
     if (revealing) timer = setTimeout(renderGame, Math.max(50, cur.revealAt + MIN_MARK_MS - api.serverNow() + 30));
@@ -144,7 +144,7 @@ export function renderHost(app, api, code) {
     if (!nextCard && left.length) setNext(pickNext(left));
     const slot = app.querySelector('#next-card'); if (!slot) return;
     const card = nextCard && room.deck.cards[nextCard];
-    if (slot.dataset.card !== (nextCard || '')) { slot.dataset.card = nextCard || ''; slot.innerHTML = card ? cardFace(card, nextCard) : `<div class="empty-slot">${L('Sin cartas', 'No cards')}</div>`; }
+    if (slot.dataset.card !== (nextCard || '')) { slot.dataset.card = nextCard || ''; slot.innerHTML = card ? cardFace(card, nextCard, true) : `<div class="empty-slot">${L('Sin cartas', 'No cards')}</div>`; }
     app.querySelector('#next-name').textContent = card ? card.name : L('Ya no quedan cartas', 'No cards left');
     const needs = card ? whoNeeds(room, nextCard) : [];
     const falta = n => n === 1 ? L('falta 1', '1 left') : L(`faltan ${n}`, `${n} left`);

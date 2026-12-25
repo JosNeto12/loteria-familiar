@@ -6,6 +6,14 @@ export const colorFor = n => PALETTE[(Number(n) || 0) % PALETTE.length];
 /** Solo se aceptan imágenes en data:image (nunca URLs externas ni javascript:). */
 export const safeImg = s => typeof s === 'string' && /^data:image\/(webp|png|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null;
 
+/** Imagen de una carta: la subida (data:) o el dibujo incluido en el juego (cards/NN.webp). thumb = versión chica. */
+const ART = /^cards\/(\d{2})\.webp$/;
+export function cardImg(card, thumb = false) {
+  const up = safeImg(card?.img); if (up) return up;
+  const m = ART.exec(card?.art || ''); if (!m) return null;
+  return thumb ? `cards/t/${m[1]}.webp` : card.art;
+}
+
 let toastTimer;
 export function toast(msg, ms = 2600) {
   const t = document.getElementById('toast');
@@ -13,10 +21,10 @@ export function toast(msg, ms = 2600) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 
-export function cardFace(card, id) {
+export function cardFace(card, id, thumb = false) {
   if (!card) return '';
-  const img = safeImg(card.img);
-  const art = img ? `<img src="${img}" alt="">` : `<span class="glyph" aria-hidden="true">${esc(initial(card.name.replace(/^(El|La|Los|Las)\s+/i, '')))}</span>`;
+  const img = cardImg(card, thumb);
+  const art = img ? `<img src="${img}" alt="" loading="lazy" decoding="async">` : `<span class="glyph" aria-hidden="true">${esc(initial(card.name.replace(/^(El|La|Los|Las)\s+/i, '')))}</span>`;
   const tr = cardTrans(card);
   return `<div class="lcard${img ? ' has-img' : ''}" role="img" aria-label="${esc(card.name)}${tr ? ' (' + esc(tr) + ')' : ''}, ${L('número', 'number')} ${esc(card.n)}" data-card-face="${esc(id)}">
     <span class="num">${esc(card.n)}</span><div class="art" style="background:${img ? '#fff' : colorFor(Number(card.n) || 0)}">${art}</div><span class="cname">${esc(card.name)}</span>${tr ? `<span class="ctrans">${esc(tr)}</span>` : ''}</div>`;
@@ -40,6 +48,9 @@ export const ICON = {
   bell: '<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
   lock: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   share: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>',
+  refresh: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  cards: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="11" height="15" rx="2" transform="rotate(-8 8 13)"/><rect x="10" y="3" width="11" height="15" rx="2"/></svg>',
+  shuffle: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
   copy: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
 };
 

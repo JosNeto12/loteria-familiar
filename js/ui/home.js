@@ -1,7 +1,8 @@
 import { makeRoomCode } from '../logic/code.js';
 import { secureSeed } from '../logic/rng.js';
 import { DEFAULT_DECK } from '../logic/deck.js';
-import { esc, toast, avatar } from './common.js';
+import { esc, toast, avatar, ICON } from './common.js';
+import { brandHeaderHTML, brandName } from './brand.js';
 import { THEMES, applyTheme, modeToggleHTML, themeLabel } from './theme.js';
 import { parseMusic } from '../logic/music.js';
 import { takePendingDeck } from './pending.js';
@@ -18,62 +19,66 @@ const ERR = () => ({
 const musicHint = () => L('Sonará en la pantalla del anfitrión. Cada jugador puede abrirla en su teléfono si quiere.', "It plays on the host's screen. Each player can open it on their phone if they want.");
 
 export function renderHome(app, api, prefillCode, openCreate) {
-  let mode = prefillCode ? 'join' : openCreate ? 'create' : 'menu';
+  let mode = prefillCode ? 'join' : 'create';
   let deck = DEFAULT_DECK, deckNote = '', photo = null, busy = false, theme = 'navidad';
   const pending = takePendingDeck();
   if (pending) { deck = pending; mode = 'create'; deckNote = L(`Baraja: ${deck.meta.name} (${deck.meta.count} cartas) · hecha en el Creador`, `Deck: ${deck.meta.name} (${deck.meta.count} cards) · made in the Creator`); }
 
+  let codePreview = makeRoomCode();
   function draw() {
+    const tab = mode === 'join' ? 'join' : 'create';
     app.innerHTML = `
-      <header class="hero"><div class="row between"><span class="eyebrow">${L('Para jugar en familia', 'A family game')}</span><div class="head-right">${langToggleHTML()}${modeToggleHTML()}</div></div><h1>¡Lotería!</h1>
-        <p class="hint">${L('Un anfitrión canta las cartas y cada quien juega desde su teléfono.', 'A host calls the cards and everyone plays on their own phone.')}</p></header>
-      ${mode === 'menu' ? `
-        <div class="stack">
-          <button id="create" class="btn btn-orange btn-big">${L('Crear sala', 'Create room')}</button>
-          <button id="join-open" class="btn btn-blue btn-big">${L('Unirme a una sala', 'Join a room')}</button>
-          <a id="creator-open" class="btn btn-soft" href="#/mod">${L('Crear mi baraja (MOD)', 'Make my own deck (MOD)')}</a>
-        </div>` : ''}
-      ${mode === 'create' ? `
-        <form id="create-form" class="panel stack" novalidate>
-          <h2>${L('Nueva sala', 'New room')}</h2>
+      ${brandHeaderHTML(theme)}
+      <section class="hero"><h1>${L('¡Armemos la posada!', "Let's get the party going!")}</h1>
+        <p class="hint">${L('Crea una sala en segundos o entra con el código que te compartieron. Sin cuentas ni registros.', 'Create a room in seconds or join with the code you were sent. No accounts, no sign-up.')}</p></section>
+      <section class="panel stack" style="gap:16px">
+        <div class="seg" role="tablist">
+          <button id="create" class="seg-btn" role="tab" aria-selected="${tab === 'create'}" type="button">${L('Crear sala', 'Create room')}</button>
+          <button id="join-open" class="seg-btn" role="tab" aria-selected="${tab === 'join'}" type="button">${L('Unirse a sala', 'Join room')}</button>
+        </div>
+      ${tab === 'create' ? `
+        <form id="create-form" class="stack" style="gap:16px" novalidate>
+          <div class="code-box"><div class="stack" style="gap:2px"><span class="label">${L('Código rápido de sala', 'Quick room code')}</span><span id="code-preview" class="code-mono">${esc(codePreview)}</span></div>
+            <button id="new-code" class="btn btn-soft btn-small" type="button">${ICON.refresh}${L('Cambiar', 'Change')}</button></div>
+          <label class="field">${L('Tema de la sala', 'Room theme')}
+            <select id="theme" class="input">${Object.keys(THEMES).map(k => `<option value="${k}"${k === theme ? ' selected' : ''}>${themeLabel(k)}</option>`).join('')}</select></label>
           <label class="field">${L('Reglas', 'Rules')}
             <select id="rule" class="input"><option value="cantina">${L('De cantina: si no la marcas a tiempo, se pierde', "Cantina: if you don't mark it in time, it's lost")}</option><option value="familiar">${L('Familiares: queda bloqueada un turno y luego se puede marcar', 'Family: locked for one turn, then you can mark it')}</option></select></label>
-          <label class="field">${L('Tema de la sala', 'Room theme')}
-            <select id="theme" class="input">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}"${k === theme ? ' selected' : ''}>${themeLabel(k)}</option>`).join('')}</select></label>
-          <label class="field">${L('Tableros por jugador (1 a 5)', 'Boards per player (1 to 5)')}<input id="boards-per" class="input" type="number" min="1" max="5" value="1" inputmode="numeric"></label>
-          <label class="field">${L('Segundos del grito antes de voltear (0 a 10)', 'Seconds of the call before flipping (0 to 10)')}<input id="grito" class="input" type="number" min="0" max="10" value="3" inputmode="numeric"></label>
-          <label class="check"><input id="top5" type="checkbox" checked> ${L('Ver el orden de todos los jugadores en mi pantalla', "See every player's standing on my screen")}</label>
-          <label class="check trunca-opt"><input id="trunca" type="checkbox"> <span><strong>${L('Modo Papá Trunca', 'Papá Trunca mode')}</strong><br><span class="hint">${L('Veo la siguiente carta, a quién le sirve, y puedo barajearla. También se activa durante la partida.', 'I see the next card, who needs it, and can reshuffle it. It can also be turned on mid-game.')}</span></span></label>
-          <label class="field">${L('Música de fondo (opcional): pega un link de Spotify o YouTube', 'Background music (optional): paste a Spotify or YouTube link')}<input id="music" class="input" type="url" inputmode="url" placeholder="https://open.spotify.com/playlist/…" autocomplete="off"></label>
-          <p id="music-note" class="hint">${musicHint()}</p>
-          <label class="field">${L('Baraja personalizada (MOD .zip, opcional)', 'Custom deck (MOD .zip, optional)')}<input id="mod" class="input" type="file" accept=".zip,application/zip"></label>
+          <details id="more-opts" class="more"><summary>${L('Más opciones: tableros, tiempo, música, baraja, Papá Trunca', 'More options: boards, timing, music, deck, Papá Trunca')}</summary>
+            <div class="stack" style="gap:14px;padding-top:12px">
+              <label class="field">${L('Tableros por jugador (1 a 5)', 'Boards per player (1 to 5)')}<input id="boards-per" class="input" type="number" min="1" max="5" value="1" inputmode="numeric"></label>
+              <label class="field">${L('Segundos del grito antes de voltear (0 a 10)', 'Seconds of the call before flipping (0 to 10)')}<input id="grito" class="input" type="number" min="0" max="10" value="3" inputmode="numeric"></label>
+              <label class="check"><input id="top5" type="checkbox" checked> ${L('Ver el orden de todos los jugadores en mi pantalla', "See every player's standing on my screen")}</label>
+              <label class="check trunca-opt"><input id="trunca" type="checkbox"> <span><strong>${L('Modo Papá Trunca', 'Papá Trunca mode')}</strong><br><span class="hint">${L('Veo la siguiente carta, a quién le sirve, y puedo barajearla. También se activa durante la partida.', 'I see the next card, who needs it, and can reshuffle it. It can also be turned on mid-game.')}</span></span></label>
+              <label class="field">${L('Música de fondo (opcional): pega un link de Spotify o YouTube', 'Background music (optional): paste a Spotify or YouTube link')}<input id="music" class="input" type="url" inputmode="url" placeholder="https://open.spotify.com/playlist/…" autocomplete="off"></label>
+              <p id="music-note" class="hint">${musicHint()}</p>
+              <label class="field">${L('Baraja personalizada (MOD .zip, opcional)', 'Custom deck (MOD .zip, optional)')}<input id="mod" class="input" type="file" accept=".zip,application/zip"></label>
+            </div></details>
           <p id="deck-note" class="hint">${esc(deckNote || L(`Baraja: ${deck.meta.name} (${deck.meta.count} cartas)`, `Deck: ${deck.meta.name} (${deck.meta.count} cards)`))}</p>
           <label class="check" id="fill-row" ${deck.meta.count < 54 ? '' : 'hidden'}><input id="fill-classic" type="checkbox" checked> ${L('Completar con la baraja clásica hasta 54 cartas', 'Fill up to 54 cards with the classic deck')}</label>
-          <button id="create-room" class="btn btn-orange btn-big" type="submit" ${busy ? 'disabled' : ''}>${L('Crear sala', 'Create room')}</button>
-          <button id="back" class="btn btn-soft" type="button">${L('Volver', 'Back')}</button>
-        </form>` : ''}
-      ${mode === 'join' ? `
-        <form id="join-form" class="panel stack" novalidate>
-          <h2>${L('Entrar a una sala', 'Join a room')}</h2>
-          <label class="field">${L('Clave de la sala', 'Room code')}<input id="join-code" class="input code-input" maxlength="5" autocomplete="off" autocapitalize="characters" value="${esc(prefillCode)}"></label>
-          <label class="field">${L('Tu nombre o sobrenombre', 'Your name or nickname')}<input id="join-name" class="input" maxlength="20" autocomplete="nickname" value="${esc(localStorage.getItem('loteria-name') || '')}"></label>
+          <button id="create-room" class="btn btn-blue btn-big" type="submit" ${busy ? 'disabled' : ''}>${ICON.cards}${L('Crear sala', 'Create room')}</button>
+        </form>` : `
+        <form id="join-form" class="stack" style="gap:16px" novalidate>
+          <label class="field">${L('Tu apodo', 'Your nickname')}<input id="join-name" class="input" maxlength="20" autocomplete="nickname" placeholder="${L('Ej. Tía Lupita', 'E.g. Aunt Lupita')}" value="${esc(localStorage.getItem('loteria-name') || '')}"></label>
+          <label class="field">${L('Código de la sala', 'Room code')}<input id="join-code" class="input code-input" maxlength="5" autocomplete="off" autocapitalize="characters" value="${esc(prefillCode)}"></label>
           <div class="field"><span>${L('Tu foto de hoy (opcional)', "Today's photo (optional)")}</span>
-            <div class="selfie-preview">${photo ? avatar({ photo }, 'avatar-lg') : avatar({ name: document.getElementById?.('join-name')?.value || '?' }, 'avatar-lg')}
+            <div class="selfie-preview">${photo ? avatar({ photo }, 'avatar-lg') : avatar({ name: localStorage.getItem('loteria-name') || '?' }, 'avatar-lg')}
               <label class="btn btn-soft btn-small">${L('Tomar o elegir foto', 'Take or pick a photo')}<input id="join-photo" class="sr-only" type="file" accept="image/*"></label></div></div>
-          <button id="join" class="btn btn-blue btn-big" type="submit" ${busy ? 'disabled' : ''}>${L('Entrar', 'Join')}</button>
-          <button id="back" class="btn btn-soft" type="button">${L('Volver', 'Back')}</button>
-        </form>` : ''}`;
+          <button id="join" class="btn btn-blue btn-big" type="submit" ${busy ? 'disabled' : ''}>${ICON.cards}${L('Entrar a jugar', 'Join and play')}</button>
+        </form>`}
+      </section>
+      <a id="creator-open" class="btn btn-soft" href="#/mod">${L('Crear mi baraja (MOD)', 'Make my own deck (MOD)')}</a>`;
     bind();
   }
 
   function bind() {
-    app.querySelector('#create')?.addEventListener('click', () => { mode = 'create'; draw(); });
-    app.querySelector('#join-open')?.addEventListener('click', () => { mode = 'join'; draw(); });
-    app.querySelector('#back')?.addEventListener('click', () => { mode = 'menu'; if (location.hash !== '#/') history.replaceState(null, '', '#/'); draw(); });
+    app.querySelector('#create')?.addEventListener('click', () => { if (mode !== 'create') { mode = 'create'; draw(); } });
+    app.querySelector('#join-open')?.addEventListener('click', () => { if (mode !== 'join') { mode = 'join'; draw(); } });
+    app.querySelector('#new-code')?.addEventListener('click', () => { codePreview = makeRoomCode(); app.querySelector('#code-preview').textContent = codePreview; });
     app.querySelector('#mod')?.addEventListener('change', onMod);
     app.querySelector('#join-photo')?.addEventListener('change', onPhoto);
     app.querySelector('#create-form')?.addEventListener('submit', onCreate);
-    app.querySelector('#theme')?.addEventListener('change', e => { theme = e.target.value; applyTheme(theme); });
+    app.querySelector('#theme')?.addEventListener('change', e => { theme = e.target.value; applyTheme(theme); const b = app.querySelector('.brand-name'); if (b) b.textContent = brandName(theme); });
     app.querySelector('#music')?.addEventListener('input', e => {
       const note = app.querySelector('#music-note'), v = e.target.value.trim(), m = parseMusic(v);
       if (!v) { note.className = 'hint'; note.textContent = musicHint(); }
@@ -104,7 +109,7 @@ export function renderHome(app, api, prefillCode, openCreate) {
     try { const { compressSelfie } = await import('../media/images.js'); photo = await compressSelfie(f); }
     catch { toast(L('No pudimos leer esa foto. Prueba con otra.', "We couldn't read that photo. Try another one.")); return; }
     const code = app.querySelector('#join-code').value, name = app.querySelector('#join-name').value;
-    draw(); app.querySelector('#join-code').value = code; app.querySelector('#join-name').value = name;
+    prefillCode = code; draw(); app.querySelector('#join-code').value = code; app.querySelector('#join-name').value = name;
   }
 
   async function onCreate(e) {
@@ -126,8 +131,8 @@ export function renderHome(app, api, prefillCode, openCreate) {
       const mine = JSON.parse(localStorage.getItem(MY_ROOMS) || '[]');
       await Promise.allSettled(mine.map(c => api.closeRoom(c)));
       api.cleanupStale().catch(() => {}); // salas abandonadas de cualquiera (más de 24 h)
-      let code;
-      for (let i = 0; i < 5; i++) { code = makeRoomCode(); if (!(await api.getRoom(code))) break; }
+      let code = codePreview;
+      for (let i = 0; i < 5 && (await api.getRoom(code)); i++) code = makeRoomCode();
       const useDeck = deck.meta.count < 54 && app.querySelector('#fill-classic')?.checked ? fillWithClassic(deck) : deck;
       await api.createRoom(code, { config, deck: useDeck });
       localStorage.setItem(MY_ROOMS, JSON.stringify([code]));

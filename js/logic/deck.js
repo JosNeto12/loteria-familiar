@@ -22,7 +22,7 @@ const DEF = [
 ];
 export const DEFAULT_DECK = {
   meta: { name: 'Baraja clásica', author: 'Lotería Familiar', count: DEF.length },
-  cards: Object.fromEntries(DEF.map(([name, g], i) => ['c' + (i + 1), { n: i + 1, name, grito: g + '…', name_en: DEF_EN[i][0], grito_en: DEF_EN[i][1] + '…' }])),
+  cards: Object.fromEntries(DEF.map(([name, g], i) => ['c' + (i + 1), { n: i + 1, name, grito: g + '…', name_en: DEF_EN[i][0], grito_en: DEF_EN[i][1] + '…', art: `cards/${String(i + 1).padStart(2, '0')}.webp` }])),
 };
 
 export const MIN_CARDS = 16, RECOMMENDED_CARDS = 30;

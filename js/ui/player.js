@@ -1,4 +1,5 @@
-import { esc, toast, ruleLabel, ICON, isFake, safeImg, keepAwake, initial, colorFor } from './common.js';
+import { esc, toast, ruleLabel, ICON, isFake, keepAwake, initial, colorFor, cardImg, avatar } from './common.js';
+import { BOARD_SIZE } from '../logic/boards.js';
 import { playerLobbyHTML, bindPlayerLobby, headerHTML } from './lobby.js';
 import { playerView } from './state.js';
 import { canMark, canClaim, isComplete } from '../logic/rules.js';
@@ -66,15 +67,23 @@ export function renderPlayer(app, api, code) {
       cancelReveal(); revealTurn = null;
       app.innerHTML = `<div id="game" class="stack" style="gap:16px">
         ${headerHTML(code, '<span id="head-sub"></span>')}
-        <section class="now" aria-label="${L('Carta cantada', 'Called card')}"><div id="now-card" class="slot"></div>
-          <div class="info"><div class="row between"><span class="grito" id="grito-text"></span><span class="numtag" id="numtag"></span></div>
-            <span class="cardtitle" id="card-title"></span><span class="cardtrans" id="card-trans"></span><span class="before" id="before"></span></div></section>
-        <div class="status"><span>${L('Fichas', 'Marked')}: <strong id="fichas"></strong></span><span class="hint" id="players-n"></span></div>
-        <div id="tabs" class="tabs" role="tablist"></div>
-        <div id="board" role="tabpanel" aria-label="${L('Tablero 4 por 4', '4 by 4 board')}"></div>
-        <p id="penalty-note" class="warn" hidden></p>
-        <button id="bell" class="btn btn-orange btn-big">${ICON.campaign}<span>${L('¡Cantar Lotería!', 'Call Lotería!')}</span></button>
-        <div id="player-music">${playerMusicHTML(room.config.music, musicOpen)}</div></div>`;
+        <div class="play-grid">
+          <aside class="stack side">
+            <section class="now" aria-label="${L('Carta cantada', 'Called card')}"><div id="now-card" class="slot"></div>
+              <div class="info"><div class="row between"><span class="grito" id="grito-text"></span><span class="numtag" id="numtag"></span></div>
+                <span class="cardtitle" id="card-title"></span><span class="cardtrans" id="card-trans"></span><span class="before" id="before"></span></div></section>
+            <section class="panel stack desk-only players-box" aria-label="${L('Jugadores en sala', 'Players in the room')}"><div class="row between"><h3>${L('Jugadores en sala', 'Players in the room')}</h3><strong class="mono" id="pl-n"></strong></div><div id="players-list"></div></section>
+          </aside>
+          <div class="stack main">
+            <div class="board-head desk-only"><div class="stack" style="gap:2px"><h2 id="board-name"></h2><span class="hint">${L('Toca cada carta cuando salga', 'Tap each card when it is called')} · ${L('Marcadas', 'Marked')}: <strong class="mono" id="fichas-d" style="color:var(--primary)"></strong></span></div></div>
+            <div class="status mob-only"><span>${L('Fichas', 'Marked')}: <strong id="fichas"></strong></span><span class="hint" id="players-n"></span></div>
+            <div id="tabs" class="tabs" role="tablist"></div>
+            <div id="board" role="tabpanel" aria-label="${L('Tablero 4 por 4', '4 by 4 board')}"></div>
+            <p id="penalty-note" class="warn" hidden></p>
+            <button id="bell" class="btn btn-orange btn-big">${ICON.campaign}<span>${L('¡Cantar Lotería!', 'Call Lotería!')}</span></button>
+            <div id="player-music">${playerMusicHTML(room.config.music, musicOpen)}</div>
+          </div>
+        </div></div>`;
       app.querySelector('#board').addEventListener('click', e => { const t = e.target.closest('.tile'); if (t) onTile(t.dataset.card, Number(app.querySelector('#board').dataset.board)); });
       app.querySelector('#tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) { activeBoard = Number(t.dataset.b); renderGame(); } });
       app.querySelector('#bell').addEventListener('click', onBell);
@@ -95,7 +104,7 @@ export function renderPlayer(app, api, code) {
         app.querySelector('#grito-text').textContent = gritoFor(card) || L('¡Corre y se va!', 'Here it comes!');
         title.textContent = L('Volteando…', 'Flipping…'); num.textContent = ''; trans.textContent = '';
         cancelReveal = playReveal(slot, {
-          card, cardId: cur.cardId, revealAt: cur.revealAt, serverNow: () => api.serverNow(),
+          card, cardId: cur.cardId, revealAt: cur.revealAt, serverNow: () => api.serverNow(), thumb: true,
           onRevealed: () => { if (title.isConnected) { title.textContent = card.name; trans.textContent = cardTrans(card); num.textContent = '#' + String(card.n).padStart(2, '0'); } },
         });
       } else { slot.innerHTML = `<div class="empty-slot">${L('Esperando', 'Waiting')}</div>`; app.querySelector('#grito-text').textContent = L('Prepárate', 'Get ready'); title.textContent = L('Aún no sale carta', 'No card yet'); trans.textContent = ''; }
@@ -104,7 +113,10 @@ export function renderPlayer(app, api, code) {
     const drawnIds = Object.keys(room.drawn || {}).filter(id => id !== cur?.cardId).sort((x, y) => room.drawn[y] - room.drawn[x]);
     app.querySelector('#before').textContent = drawnIds.length ? L('Antes: ', 'Before: ') + drawnIds.slice(0, 3).map(id => room.deck.cards[id]?.name).join(' · ') : (cur ? L(`Carta ${turn} de ${room.deck.meta.count}`, `Card ${turn} of ${room.deck.meta.count}`) : '');
     app.querySelector('#head-sub').textContent = `${L('Tablero', 'Board')} #${String(board.n).padStart(2, '0')} · ${ruleLabel(room.config.rule)}`;
-    app.querySelector('#fichas').textContent = `${board.cards.length - board.missing}/${board.cards.length}`;
+    const fichas = `${board.cards.length - board.missing}/${board.cards.length}`;
+    app.querySelector('#fichas').textContent = fichas; app.querySelector('#fichas-d').textContent = fichas;
+    app.querySelector('#board-name').textContent = `${L('Tu tablero', 'Your board')}: ${room.deck.cards[board.cards[0]]?.name || '#' + board.n}`;
+    renderPlayersBox();
     const np = Object.keys(room.players || {}).length;
     app.querySelector('#players-n').textContent = np === 1 ? L('1 jugador en sala', '1 player in the room') : L(`${np} jugadores en sala`, `${np} players in the room`);
     const tabsHTML = v.boards.length > 1 ? v.boards.map(b => `<button class="tab" role="tab" data-b="${b.n}" aria-controls="board" aria-selected="${b.n === activeBoard}">${L('Tablero', 'Board')} ${b.n} · ${falta(b.missing)}</button>`).join('') : '';
@@ -115,6 +127,16 @@ export function renderPlayer(app, api, code) {
     if (blocked) pn.textContent = L(`Bloqueado hasta la carta ${penalty + 1} por cantar lotería sin tener el tablero lleno.`, `Blocked until card ${penalty + 1} for calling lotería without a full board.`);
     const bell = app.querySelector('#bell'); bell.disabled = !bellOn;
     bell.setAttribute('aria-label', bellOn ? L('Cantar lotería', 'Call lotería') : (blocked ? L(`Lotería bloqueada hasta la carta ${penalty + 1}`, `Lotería blocked until card ${penalty + 1}`) : L('Lotería: se activa al llenar el tablero', 'Lotería: turns on when your board is full')));
+  }
+
+  function renderPlayersBox() {
+    const ps = Object.entries(room.players || {}).map(([u, p]) => {
+      const bs = playerView(room, u).boards; const best = bs.length ? Math.min(...bs.map(b => b.missing)) : BOARD_SIZE;
+      return { u, p, done: BOARD_SIZE - best };
+    }).sort((a, b) => b.done - a.done);
+    app.querySelector('#pl-n').textContent = ps.length;
+    const html = ps.map(({ u, p, done }) => `<div class="pl-row">${avatar(p)}<span class="name">${esc(p.name)}${u === uid ? ` ${L('(Tú)', '(You)')}` : ''}</span><strong class="mono">${done}/${BOARD_SIZE}</strong></div>`).join('');
+    const el = app.querySelector('#players-list'); if (el.innerHTML !== html) el.innerHTML = html;
   }
 
   function bindMusic() {
@@ -128,13 +150,14 @@ export function renderPlayer(app, api, code) {
     if (el.dataset.board !== String(board.n) || el.children.length !== board.cards.length) {
       el.dataset.board = board.n;
       el.innerHTML = board.cards.map(id => {
-        const c = room.deck.cards[id]; const img = safeImg(c.img); const tr = cardTrans(c);
-        const art = img ? `<img src="${img}" alt="">` : `<span class="g" aria-hidden="true">${esc(initial(c.name.replace(/^(El|La|Los|Las)\s+/i, '')))}</span>`;
-        return `<button class="tile" data-card="${esc(id)}"><span class="tn">${esc(String(c.n).padStart(2, '0'))}</span><span class="tart" style="background:${img ? 'transparent' : colorFor(c.n)}">${art}</span><span class="tname">${esc(c.name)}</span>${tr ? `<span class="ttrans">${esc(tr)}</span>` : ''}<span class="extra"></span></button>`;
+        const c = room.deck.cards[id]; const img = cardImg(c, true); const tr = cardTrans(c);
+        const art = img ? `<img src="${img}" alt="" decoding="async">` : `<span class="g" aria-hidden="true">${esc(initial(c.name.replace(/^(El|La|Los|Las)\s+/i, '')))}</span>`;
+        return `<button class="tile${img ? ' has-img' : ''}" data-card="${esc(id)}"><span class="tn">${esc(String(c.n).padStart(2, '0'))}</span><span class="tart" style="background:${img ? 'transparent' : colorFor(c.n)}">${art}</span><span class="tname">${esc(c.name)}</span>${tr ? `<span class="ttrans">${esc(tr)}</span>` : ''}<span class="extra"></span></button>`;
       }).join('');
     }
     [...el.children].forEach(t => {
-      const { cls, extra, state } = tileState(t.dataset.card, board, turn, cur);
+      const st = tileState(t.dataset.card, board, turn, cur); const { extra, state } = st;
+      const cls = st.cls + (t.classList.contains('has-img') ? ' has-img' : '');
       if (t.className !== cls) t.className = cls;
       const ex = t.querySelector('.extra'); if (ex.innerHTML !== extra) ex.innerHTML = extra;
       const c = room.deck.cards[t.dataset.card]; const tr = cardTrans(c);
