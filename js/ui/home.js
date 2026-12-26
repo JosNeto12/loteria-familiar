@@ -2,7 +2,7 @@ import { makeRoomCode } from '../logic/code.js';
 import { secureSeed } from '../logic/rng.js';
 import { DEFAULT_DECK } from '../logic/deck.js';
 import { esc, toast, avatar, ICON } from './common.js';
-import { brandHeaderHTML, brandName } from './brand.js';
+import { brandHeaderHTML, brandName, brandSub, brandHero } from './brand.js';
 import { THEMES, applyTheme, modeToggleHTML, themeLabel } from './theme.js';
 import { parseMusic } from '../logic/music.js';
 import { takePendingDeck } from './pending.js';
@@ -29,7 +29,7 @@ export function renderHome(app, api, prefillCode, openCreate) {
     const tab = mode === 'join' ? 'join' : 'create';
     app.innerHTML = `
       ${brandHeaderHTML(theme)}
-      <section class="hero"><h1>${L('¡Armemos la posada!', "Let's get the party going!")}</h1>
+      <section class="hero"><h1 class="brand-hero">${brandHero(theme)}</h1>
         <p class="hint">${L('Crea una sala en segundos o entra con el código que te compartieron. Sin cuentas ni registros.', 'Create a room in seconds or join with the code you were sent. No accounts, no sign-up.')}</p></section>
       <section class="panel stack" style="gap:16px">
         <div class="seg" role="tablist">
@@ -78,7 +78,7 @@ export function renderHome(app, api, prefillCode, openCreate) {
     app.querySelector('#mod')?.addEventListener('change', onMod);
     app.querySelector('#join-photo')?.addEventListener('change', onPhoto);
     app.querySelector('#create-form')?.addEventListener('submit', onCreate);
-    app.querySelector('#theme')?.addEventListener('change', e => { theme = e.target.value; applyTheme(theme); const b = app.querySelector('.brand-name'); if (b) b.textContent = brandName(theme); });
+    app.querySelector('#theme')?.addEventListener('change', e => { theme = e.target.value; applyTheme(theme); for (const [sel, fn] of [['.brand-name', brandName], ['.brand-sub', brandSub], ['.brand-hero', brandHero]]) { const el = app.querySelector(sel); if (el) el.textContent = fn(theme); } });
     app.querySelector('#music')?.addEventListener('input', e => {
       const note = app.querySelector('#music-note'), v = e.target.value.trim(), m = parseMusic(v);
       if (!v) { note.className = 'hint'; note.textContent = musicHint(); }
