@@ -9,6 +9,7 @@ import { applyTheme } from './theme.js';
 import { L, cardTrans, gritoFor } from './i18n.js';
 import { hostMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
+import { isTV, isOkKey } from './tv.js';
 
 // Tiempo mínimo para marcar después del volteo, antes de poder sacar la siguiente carta (2 s de pista + 3 s).
 const MIN_MARK_MS = isFake() && new URLSearchParams(location.search).has('fast') ? 0 : 5000;
@@ -21,17 +22,26 @@ export function renderHost(app, api, code) {
   const NEXT_KEY = 'loteria-trunca-' + code, ON_KEY = 'loteria-trunca-on-' + code;
   const ss = { get: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* sin almacenamiento */ } } };
   let nextCard = ss.get(NEXT_KEY);
-  let truncaOn = null; // se inicializa con la opción de la sala
+  let truncaOn = null; // se inicializa con la opción de la sala (en la TV nunca: todos verían la siguiente carta)
   const setNext = id => { nextCard = id; ss.set(NEXT_KEY, id); };
-  const off = api.watchRoom(code, r => { room = r; if (r && truncaOn === null) truncaOn = ss.get(ON_KEY) != null ? ss.get(ON_KEY) === '1' : !!r.config?.trunca; render(); if (r) processClaims(); });
+  const off = api.watchRoom(code, r => { room = r; if (r && truncaOn === null) truncaOn = isTV() ? false : ss.get(ON_KEY) != null ? ss.get(ON_KEY) === '1' : !!r.config?.trunca; render(); if (r) processClaims(); });
   const wake = keepAwake();
+  // Control remoto de la TV: OK = cantar la siguiente carta (o empezar en la sala de espera).
+  const onKey = e => {
+    if (!isTV() || !isOkKey(e) || !room) return;
+    const t = e.target; const focused = t && t !== document.body && t.id !== 'draw' && t.id !== 'start' && t.matches?.('button, a, input, select, textarea, summary');
+    if (focused) return; // el OK sobre otro botón hace lo de ese botón
+    const btn = app.querySelector(room.status === 'playing' ? '#draw' : room.status === 'lobby' ? '#start' : '#play-again');
+    if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+  };
+  window.addEventListener('keydown', onKey);
 
   function render() {
     clearTimeout(timer);
     if (!room) { app.className = ''; app.innerHTML = `<div class="panel stack"><h2>${L('Sala cerrada', 'Room closed')}</h2><a class="btn btn-blue" href="#/">${L('Crear otra', 'Create another')}</a></div>`; return; }
     applyTheme(room.config?.theme);
     if (room.host !== api.uid) { app.innerHTML = `<div class="panel stack"><h2>${L('Esta sala tiene otro anfitrión', 'This room has another host')}</h2><p>${L('Si eres jugador, entra con la clave.', "If you're a player, join with the code.")}</p><a class="btn btn-blue" href="#/join/${esc(code)}">${L('Unirme', 'Join')}</a></div>`; return; }
-    if (room.status === 'lobby') { cancelReveal(); revealTurn = null; app.className = ''; preserveMusic(app, () => { app.innerHTML = hostLobbyHTML(room, code); }); bindHostLobby(app, api, code); return; }
+    if (room.status === 'lobby') { cancelReveal(); revealTurn = null; app.className = isTV() ? 'tv-lobby' : ''; preserveMusic(app, () => { app.innerHTML = hostLobbyHTML(room, code); }); bindHostLobby(app, api, code); return; }
     if (room.status === 'ended') {
       cancelReveal(); revealTurn = null; app.className = ''; clearTimeout(winTimer); winTimer = null;
       preserveMusic(app, () => {
@@ -74,7 +84,8 @@ export function renderHost(app, api, code) {
             <p id="host-count" class="hint" style="text-align:center"></p>
             <button id="draw" class="btn btn-blue btn-big">${L('Cantar siguiente carta', 'Call next card')}</button>
             <button id="end" class="btn btn-soft" hidden>${L('Terminar partida', 'End game')}</button>
-            <label class="switch"><input id="trunca-toggle" type="checkbox" ${truncaOn ? 'checked' : ''}><span><strong>${L('Papá Trunca', 'Papá Trunca')}</strong> · ${L('ver la siguiente carta (solo tú)', 'see the next card (only you)')}</span></label>
+            ${isTV() ? `<p class="hint tv-only" style="text-align:center">${L('Pulsa OK en el control para cantar la siguiente carta', 'Press OK on the remote to call the next card')}</p>` : ''}
+            <label class="switch" ${isTV() ? 'hidden' : ''}><input id="trunca-toggle" type="checkbox" ${truncaOn ? 'checked' : ''}><span><strong>${L('Papá Trunca', 'Papá Trunca')}</strong> · ${L('ver la siguiente carta (solo tú)', 'see the next card (only you)')}</span></label>
           </section>
           <div class="stack">
             <section id="trunca-panel" class="panel stack" aria-label="Papá Trunca" ${truncaOn ? '' : 'hidden'}>
@@ -113,6 +124,7 @@ export function renderHost(app, api, code) {
     draw.disabled = drawing || !!revealing || left.length === 0;
     draw.innerHTML = left.length ? (revealing ? (api.serverNow() < cur.revealAt ? L('Volteando…', 'Flipping…') : L('Dando tiempo de marcar…', 'Giving time to mark…')) : `${ICON.next}<span>${L('Cantar siguiente carta', 'Call next card')}</span>`) : L('Ya no quedan cartas', 'No cards left');
     app.querySelector('#end').hidden = left.length !== 0;
+    if (isTV() && !draw.disabled && document.activeElement !== draw) draw.focus({ preventScroll: true });
     const hist = ids.filter(id => room.drawn?.[id] != null && id !== cur?.cardId).sort((a, b) => room.drawn[b] - room.drawn[a]);
     app.querySelector('#hist-n').textContent = hist.length;
     const he = app.querySelector('#history');
@@ -201,5 +213,5 @@ export function renderHost(app, api, code) {
     });
   }
 
-  return () => { off(); cancelReveal(); clearTimeout(timer); clearTimeout(winTimer); wake(); };
+  return () => { off(); cancelReveal(); clearTimeout(timer); clearTimeout(winTimer); wake(); window.removeEventListener('keydown', onKey); };
 }

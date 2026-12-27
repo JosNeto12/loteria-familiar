@@ -2,6 +2,7 @@ import { makeRoomCode } from '../logic/code.js';
 import { secureSeed } from '../logic/rng.js';
 import { DEFAULT_DECK } from '../logic/deck.js';
 import { esc, toast, avatar, ICON } from './common.js';
+import { isTV } from './tv.js';
 import { brandHeaderHTML, brandName, brandSub, brandHero } from './brand.js';
 import { THEMES, applyTheme, modeToggleHTML, themeLabel } from './theme.js';
 import { parseMusic } from '../logic/music.js';
@@ -19,7 +20,8 @@ const ERR = () => ({
 const musicHint = () => L('Sonará en la pantalla del anfitrión. Cada jugador puede abrirla en su teléfono si quiere.', "It plays on the host's screen. Each player can open it on their phone if they want.");
 
 export function renderHome(app, api, prefillCode, openCreate) {
-  let mode = prefillCode ? 'join' : 'create';
+  const tv = isTV();
+  let mode = prefillCode && !tv ? 'join' : 'create';
   let deck = DEFAULT_DECK, deckNote = '', photo = null, busy = false, theme = 'navidad';
   const pending = takePendingDeck();
   if (pending) { deck = pending; mode = 'create'; deckNote = L(`Baraja: ${deck.meta.name} (${deck.meta.count} cartas) · hecha en el Creador`, `Deck: ${deck.meta.name} (${deck.meta.count} cards) · made in the Creator`); }
@@ -32,10 +34,10 @@ export function renderHome(app, api, prefillCode, openCreate) {
       <section class="hero"><h1 class="brand-hero">${brandHero(theme)}</h1>
         <p class="hint">${L('Crea una sala en segundos o entra con el código que te compartieron. Sin cuentas ni registros.', 'Create a room in seconds or join with the code you were sent. No accounts, no sign-up.')}</p></section>
       <section class="panel stack" style="gap:16px">
-        <div class="seg" role="tablist">
+        ${tv ? `<div class="tv-note"><strong>${L('Modo TV', 'TV mode')}</strong> · ${L('Esta pantalla será el anfitrión. Los jugadores se unen con su teléfono escaneando el código QR, y con el botón OK del control se canta cada carta.', 'This screen will host. Players join with their phones by scanning the QR code, and the OK button on the remote calls each card.')}</div>` : `<div class="seg" role="tablist">
           <button id="create" class="seg-btn" role="tab" aria-selected="${tab === 'create'}" type="button">${L('Crear sala', 'Create room')}</button>
           <button id="join-open" class="seg-btn" role="tab" aria-selected="${tab === 'join'}" type="button">${L('Unirse a sala', 'Join room')}</button>
-        </div>
+        </div>`}
       ${tab === 'create' ? `
         <form id="create-form" class="stack" style="gap:16px" novalidate>
           <div class="code-box"><div class="stack" style="gap:2px"><span class="label">${L('Código rápido de sala', 'Quick room code')}</span><span id="code-preview" class="code-mono">${esc(codePreview)}</span></div>
@@ -67,11 +69,13 @@ export function renderHome(app, api, prefillCode, openCreate) {
           <button id="join" class="btn btn-blue btn-big" type="submit" ${busy ? 'disabled' : ''}>${ICON.cards}${L('Entrar a jugar', 'Join and play')}</button>
         </form>`}
       </section>
-      <a id="creator-open" class="btn btn-soft" href="#/mod">${L('Crear mi baraja (MOD)', 'Make my own deck (MOD)')}</a>`;
+      ${tv ? '' : `<a id="creator-open" class="btn btn-soft" href="#/mod">${L('Crear mi baraja (MOD)', 'Make my own deck (MOD)')}</a>`}
+      <p class="hint" style="text-align:center"><a id="tv-switch" href="?tv=${tv ? '0' : '1'}">${tv ? L('¿No es una TV? Usar modo normal', 'Not a TV? Use normal mode') : L('¿Vas a usar esta pantalla como TV? Activar modo TV', 'Using this screen as a TV? Turn on TV mode')}</a></p>`;
     bind();
   }
 
   function bind() {
+    if (tv) app.querySelector('#create-room')?.focus({ preventScroll: true });
     app.querySelector('#create')?.addEventListener('click', () => { if (mode !== 'create') { mode = 'create'; draw(); } });
     app.querySelector('#join-open')?.addEventListener('click', () => { if (mode !== 'join') { mode = 'join'; draw(); } });
     app.querySelector('#new-code')?.addEventListener('click', () => { codePreview = makeRoomCode(); app.querySelector('#code-preview').textContent = codePreview; });

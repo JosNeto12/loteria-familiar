@@ -293,3 +293,30 @@ label.field{display:flex;flex-direction:column;gap:6px;font:600 14px/20px var(--
 .rules-box h3{font-size:16px;line-height:22px}
 .rules-box ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:18px;color:var(--on-surface-variant)}
 #full-ranking .rank-row{margin-top:6px}#full-ranking .rank-row .name{flex:1}
+/* ===== Código QR para unirse ===== */
+.qr-panel{display:flex;align-items:center;gap:16px}
+.qr-panel .qr{width:132px;height:132px;flex:none;border-radius:var(--r);border:1px solid var(--outline-variant)}
+.tv-note{padding:12px 16px;border-radius:var(--r);background:var(--primary-container);color:var(--on-primary-container);font-size:15px;line-height:22px}
+/* ===== Modo TV: se ve desde el sillón ===== */
+html[data-tv] #app{max-width:1720px;padding:32px 48px}
+html[data-tv] body{font-size:20px}
+html[data-tv] :focus-visible{outline:4px solid var(--secondary);outline-offset:4px}
+html[data-tv] .btn-big{min-height:72px;font-size:26px}
+html[data-tv] .qr-panel{flex-direction:column;text-align:center;padding:32px}
+html[data-tv] .qr-panel .qr{width:min(42vh,380px);height:min(42vh,380px)}
+html[data-tv] .qr-panel h2{font-size:36px;line-height:44px}
+html[data-tv] .code-big{font-size:88px;line-height:96px;letter-spacing:10px}
+html[data-tv] .host-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px}
+html[data-tv] .big-card{width:min(46vh,420px)}
+html[data-tv] .host-grito{font-size:30px;line-height:38px}
+html[data-tv] .host-title{font-size:56px;line-height:64px}
+html[data-tv] .history{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+html[data-tv] .rank-row .name{font-size:22px}
+@media (min-width:900px){
+  html[data-tv] #app.tv-lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:40px;row-gap:16px;align-content:start}
+  html[data-tv] #app.tv-lobby>*{grid-column:2}
+  html[data-tv] #app.tv-lobby>header{grid-column:1 / -1}
+  html[data-tv] #app.tv-lobby>.qr-panel{grid-column:1;grid-row:2 / span 6;align-self:start}
+  html[data-tv] #app.tv-lobby>.qr-panel .qr{width:min(58vh,520px);height:min(58vh,520px)}
+}
+html[data-tv] .player .name{font-size:22px}

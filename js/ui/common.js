@@ -1,3 +1,4 @@
+import { joinLink } from './tv.js';
 // Utilidades de interfaz: escape, toasts, carta, avatar, íconos.
 import { L, cardTrans } from './i18n.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -69,7 +70,7 @@ export function keepAwake() {
 
 /** Bloque para invitar: compartir (nativo), WhatsApp, copiar y el link a la vista. */
 export function inviteHTML(code, title) {
-  const link = `${location.origin}${location.pathname}${location.search}#/join/${code}`;
+  const link = joinLink(code);
   const msg = L(`¡Ven a jugar lotería! Sala ${code}: ${link}`, `Come play lotería! Room ${code}: ${link}`);
   return `<section class="panel stack invite" aria-label="${esc(title)}"><span class="eyebrow">${esc(title)}</span>
     <div class="invite-actions">

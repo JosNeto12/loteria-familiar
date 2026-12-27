@@ -6,6 +6,9 @@ import { renderCreator } from './ui/creator.js';
 import { toast } from './ui/common.js';
 import { applyTheme } from './ui/theme.js';
 import { L } from './ui/i18n.js';
+import { isTV } from './ui/tv.js';
+
+if (isTV()) document.documentElement.dataset.tv = '1';
 
 const app = document.getElementById('app');
 let cleanup = () => {};
@@ -21,6 +24,7 @@ async function route() {
   const c = (code || '').toUpperCase();
   const okCode = /^[A-Z]{5}$/.test(c);
   if (kind === 'host' && okCode) cleanup = renderHost(app, api, c);
+  else if (isTV() && (kind === 'play' || kind === 'join')) { toast(L('En la TV solo se puede ser anfitrión. Únete desde tu teléfono.', 'On a TV you can only host. Join from your phone.')); cleanup = renderHome(app, api, '', true); }
   else if (kind === 'play' && okCode) cleanup = renderPlayer(app, api, c);
   else if (kind === 'mod') cleanup = renderCreator(app);
   else cleanup = renderHome(app, api, kind === 'join' && okCode ? c : '', kind === 'create');

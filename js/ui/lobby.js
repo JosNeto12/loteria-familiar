@@ -1,3 +1,4 @@
+import { isTV, qrSVG, joinLink } from './tv.js';
 import { esc, avatar, ruleLabel, toast, ICON, cardIds, cardFace, inviteHTML, bindInvite, cardImg, colorFor, initial } from './common.js';
 import { modeToggleHTML } from './theme.js';
 import { L, langToggleHTML } from './i18n.js';
@@ -25,7 +26,9 @@ export function hostLobbyHTML(room, code) {
       <div id="room-code" class="code-big">${esc(code)}</div>
       <p class="hint">${L('Baraja', 'Deck')}: ${esc(room.deck.meta.name)} · ${esc(room.deck.meta.count)} ${L('cartas', 'cards')} · ${L('hasta', 'up to')} ${esc(n)} ${n == 1 ? L('tablero', 'board') : L('tableros', 'boards')} ${L('por jugador', 'per player')}</p>
     </section>
-    ${inviteHTML(code, L('Invitar jugadores', 'Invite players'))}
+    <section class="panel qr-panel" aria-label="${L('Únete con el código QR', 'Join with the QR code')}">${qrSVG(joinLink(code), L('Código QR para unirse', 'QR code to join'))}
+      <div class="stack" style="gap:6px"><h2>${L('Escanea para jugar', 'Scan to play')}</h2><p class="hint">${L('Abre la cámara del teléfono, apunta al código y escribe tu nombre.', 'Open your phone camera, point it at the code and type your name.')}</p></div></section>
+    ${isTV() ? '' : inviteHTML(code, L('Invitar jugadores', 'Invite players'))}
     <section class="panel stack" aria-label="${L('Jugadores', 'Players')}">
       <div class="row between"><h2>${L('Jugadores', 'Players')} (${players.length})</h2></div>
       ${players.length ? players.map(p => `<div class="player" data-name="${esc(p.name)}">${avatar(p)}<span class="name">${esc(p.name)} ${winsTag(room, p.uid)}</span>
@@ -33,7 +36,7 @@ export function hostLobbyHTML(room, code) {
         <span class="badge${p.ready ? ' is-ready' : ''}">${p.ready ? L('Listo', 'Ready') : L('Esperando', 'Waiting')}</span>
         <button class="btn btn-soft btn-small kick" data-uid="${esc(p.uid)}" aria-label="${L('Quitar a', 'Remove')} ${esc(p.name)}">${L('Quitar', 'Remove')}</button></div>`).join('') : `<p class="hint">${L('Todavía no entra nadie.', 'Nobody has joined yet.')}</p>`}
     </section>
-    <button id="start" class="btn btn-orange btn-big" ${allReady ? '' : 'disabled'}>${L('Empezar', 'Start')}</button>
+    <button id="start" class="btn btn-orange btn-big" ${allReady ? '' : 'disabled'}>${L('Empezar', 'Start')}${isTV() && allReady ? ` · ${L('pulsa OK', 'press OK')}` : ''}</button>
     <p class="hint">${allReady ? L('¡Todos listos!', 'Everyone is ready!') : L('El botón se activa cuando todos eligen tablero y dan Listo. Si alguien se fue o entró dos veces, usa “Quitar”.', 'The button turns on when everyone picks a board and taps Ready. If someone left or joined twice, use “Remove”.')}</p>
     <div id="host-music">${hostMusicHTML(room.config.music)}</div>
     <button id="close-room" class="btn btn-soft">${L('Cerrar sala', 'Close room')}</button>`;
@@ -41,6 +44,7 @@ export function hostLobbyHTML(room, code) {
 
 export function bindHostLobby(app, api, code) {
   app.querySelector('#start')?.addEventListener('click', () => api.startGame(code));
+  if (isTV()) app.querySelector('#start:not([disabled])')?.focus();
   app.querySelectorAll('.kick').forEach(b => b.addEventListener('click', () => api.kickPlayer(code, b.dataset.uid)));
   bindInvite(app);
   app.querySelector('#close-room')?.addEventListener('click', async e => {
