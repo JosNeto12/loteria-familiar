@@ -88,5 +88,13 @@ export class RoomApi {
     for (const uid of Object.keys(room.players || {})) ops[`players/${uid}/ready`] = false;
     await this.db.update(this.r(code), ops);
   }
+  /** "Seguir en la sala" con otro juego (o el mismo): primero vuelve a la sala de espera y luego cambia el juego. */
+  async continueRoom(code, { config, deck, switching }) {
+    await this.playAgain(code);
+    const room = await this.getRoom(code); if (!room) return;
+    const ops = { config, deck };
+    if (switching) for (const k of Object.keys(room.boardClaims || {})) ops[`boardClaims/${k}`] = null; // colores ≠ tableros
+    await this.db.update(this.r(code), ops);
+  }
   async closeRoom(code) { await this.db.set(this.r(code), null); await this.db.set(`roomIndex/${code}`, null); }
 }

@@ -46,6 +46,7 @@ async function route() {
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('langchange', route);
+window.addEventListener('gamechange', route);
 const FRIENDLY = () => [[/permission.denied/i, L('Esa acción ya no se permite (quizá la carta ya cambió).', "That action isn't allowed anymore (the card may have changed).")], [/network|offline|disconnected/i, L('Sin conexión. Revisa tu internet.', 'No connection. Check your internet.')], [/turno-ocupado/, L('Esa carta ya la sacó otra pantalla del anfitrión.', 'Another host screen already called that card.')]];
 window.addEventListener('unhandledrejection', e => {
   console.error(e.reason);

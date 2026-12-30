@@ -9,6 +9,7 @@ import { isTV, isOkKey, qrSVG, joinLink } from './tv.js';
 import { secureInt } from '../logic/rng.js';
 import { COLORS, colorByN, BOTTLES, startState, shake, pop, skip, standings } from '../logic/globos.js';
 import { ownedBoards, allPlayers } from './state.js';
+import { nextGameHTML, bindNextGame, watchGame } from './nextgame.js';
 
 const fast = () => isFake() && new URLSearchParams(location.search).has('fast');
 const SHAKE_MS = () => (fast() ? 50 : 1400);      // lo que dura la agitada en el teléfono
@@ -252,16 +253,16 @@ export function renderGlobos(app, api, code, asHost) {
         <div id="podium">${pod.map((u, i) => `<div class="place" data-place="${i + 1}">${avatar(ps[u] || { name: '?' }, i === 0 ? 'avatar-lg' : '')}<span class="name">${esc(ps[u]?.name || '¿?')}</span><span class="hint">${left(u)}</span><div class="step">${i + 1}.º</div></div>`).join('')}</div>
         ${order.length > 3 ? `<div id="full-ranking" class="stack" style="gap:0;text-align:left"><h3 style="margin:8px 0 4px">${L('Clasificación', 'Standings')}</h3>${order.slice(3).map((u, i) => `<div class="rank-row"><span class="mono pos">${i + 4}.º</span>${avatar(ps[u] || {})}<span class="name">${esc(ps[u]?.name || '¿?')}</span><span class="hint">${left(u)}</span></div>`).join('')}</div>` : ''}
       </section>
-      ${asHost ? `${hostMusicHTML(room.config.music)}<button id="play-again" class="btn btn-orange btn-big">${L('Jugar de nuevo', 'Play again')}</button><button id="new-room" class="btn btn-soft">${L('Otro juego', 'Another game')}</button>`
+      ${asHost ? `${hostMusicHTML(room.config.music)}${nextGameHTML(room)}`
         : `<p class="hint" style="text-align:center">${L('Espera: el anfitrión puede iniciar otra partida en esta misma sala.', 'Hold on: the host can start another game in this same room.')}</p><a class="btn btn-soft" href="#/">${L('Salir', 'Leave')}</a>`}`;
   }
   function bindResults() {
-    app.querySelector('#play-again')?.addEventListener('click', async e => { e.currentTarget.disabled = true; done.clear(); await api.playAgain(code); });
-    app.querySelector('#new-room')?.addEventListener('click', () => { location.hash = '#/'; });
+    if (asHost) bindNextGame(app, api, code, room, () => done.clear());
     if (asHost && isTV()) app.querySelector('#play-again')?.focus();
   }
 
-  const off = api.watchRoom(code, r => { room = r; render(); if (asHost && r) referee(); });
+  const changed = watchGame();
+  const off = api.watchRoom(code, r => { if (changed(r)) return; room = r; render(); if (asHost && r) referee(); });
   if (isFake()) window.__globos = { state: () => stateOf(room) };
   return () => { off(); wake(); clearTimeout(autoPopTimer); window.removeEventListener('keydown', onKey); window.removeEventListener('devicemotion', onMotion); delete window.__globos; };
 }

@@ -10,6 +10,7 @@ import { L, cardTrans, gritoFor } from './i18n.js';
 import { hostMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
 import { isTV, isOkKey } from './tv.js';
+import { nextGameHTML, bindNextGame, watchGame } from './nextgame.js';
 
 // Tiempo mínimo para marcar después del volteo, antes de poder sacar la siguiente carta (2 s de pista + 3 s).
 const MIN_MARK_MS = isFake() && new URLSearchParams(location.search).has('fast') ? 0 : 5000;
@@ -24,7 +25,8 @@ export function renderHost(app, api, code) {
   let nextCard = ss.get(NEXT_KEY);
   let truncaOn = null; // se inicializa con la opción de la sala (en la TV nunca: todos verían la siguiente carta)
   const setNext = id => { nextCard = id; ss.set(NEXT_KEY, id); };
-  const off = api.watchRoom(code, r => { room = r; if (r && truncaOn === null) truncaOn = isTV() ? false : ss.get(ON_KEY) != null ? ss.get(ON_KEY) === '1' : !!r.config?.trunca; render(); if (r) processClaims(); });
+  const changed = watchGame();
+  const off = api.watchRoom(code, r => { if (changed(r)) return; room = r; if (r && truncaOn === null) truncaOn = isTV() ? false : ss.get(ON_KEY) != null ? ss.get(ON_KEY) === '1' : !!r.config?.trunca; render(); if (r) processClaims(); });
   const wake = keepAwake();
   // Control remoto de la TV: OK = cantar la siguiente carta (o empezar en la sala de espera).
   const onKey = e => {
@@ -47,14 +49,10 @@ export function renderHost(app, api, code) {
     if (room.status === 'ended') {
       cancelReveal(); revealTurn = null; app.className = ''; clearTimeout(winTimer); winTimer = null;
       preserveMusic(app, () => {
-        app.innerHTML = resultsHTML(room) + standingsHTML() + hostMusicHTML(room.config.music) +
-          `<button id="play-again" class="btn btn-orange btn-big">${L('Jugar de nuevo', 'Play again')}</button>
-           <p class="hint" style="text-align:center">${L('Misma sala y mismos jugadores: cada quien puede cambiar de tablero, nombre o foto.', 'Same room and players: everyone can change board, name or photo.')}</p>
-           <button id="new-room" class="btn btn-soft">${L('Nueva sala', 'New room')}</button>`;
+        app.innerHTML = resultsHTML(room) + standingsHTML() + hostMusicHTML(room.config.music) + nextGameHTML(room);
       });
-      app.querySelector('#play-again').addEventListener('click', async e => { e.currentTarget.disabled = true; setNext(null); await api.playAgain(code); });
-      // "Nueva sala" no borra esta: los jugadores siguen viendo el podio. Se limpia al crear la siguiente.
-      app.querySelector('#new-room').addEventListener('click', () => { location.hash = '#/'; });
+      // "Salir" no borra esta sala: los jugadores siguen viendo el podio. Se limpia al crear la siguiente.
+      bindNextGame(app, api, code, room, () => setNext(null));
       return;
     }
     renderGame();

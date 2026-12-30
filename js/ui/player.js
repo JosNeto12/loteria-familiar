@@ -10,6 +10,7 @@ import { applyTheme } from './theme.js';
 import { L, cardTrans, gritoFor } from './i18n.js';
 import { playerMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
+import { watchGame } from './nextgame.js';
 
 const MSG = () => ({
   'tarde': L('Llegaste tarde: esa casilla se perdió.', 'Too late: that square is lost.'),
@@ -26,7 +27,8 @@ export function renderPlayer(app, api, code) {
   let room = null, preview = null, activeBoard = null, revealTurn = null, cancelReveal = () => {};
   let lastPenalty = null, claimedTurn = null, pending = new Set(), musicOpen = false, hintTimers = [], editing = false;
 
-  const off = api.watchRoom(code, r => { room = r; render(); });
+  const changed = watchGame();
+  const off = api.watchRoom(code, r => { if (changed(r)) return; room = r; render(); });
   const wake = keepAwake();
   if (isFake()) window.__forceClaim = () => api.claimLoteria(code);
 

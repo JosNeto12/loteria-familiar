@@ -405,3 +405,9 @@ html[data-tv] .g-players{grid-template-columns:repeat(3,minmax(0,1fr))}
 html[data-tv] .g-banner{font-size:34px;line-height:42px}
 html[data-tv] .gp-balloons .balloon{width:40px}
 @media (prefers-reduced-motion:reduce){.bottle.shaking,.gp.target,.bl-btn .balloon{animation:none}}
+/* ===== Seguir en la sala ===== */
+.next-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media (min-width:760px){.next-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.next-opt{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--r);border:1px solid var(--outline-variant);background:var(--surface-low)}
+.next-opt.current{border:2px solid var(--secondary);background:var(--surface-lowest)}
+.next-opt strong{font:700 18px/24px var(--display)}
