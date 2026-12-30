@@ -1,9 +1,10 @@
 import { isTV, qrSVG, joinLink } from './tv.js';
-import { esc, avatar, ruleLabel, toast, ICON, cardIds, cardFace, inviteHTML, bindInvite, cardImg, colorFor, initial } from './common.js';
+import { FREE, LETTERS } from '../logic/bingo.js';
+import { esc, avatar, ruleLabel, toast, ICON, cardIds, cardFace, inviteHTML, bindInvite, cardImg, colorFor, initial, terms } from './common.js';
 import { modeToggleHTML } from './theme.js';
 import { L, langToggleHTML } from './i18n.js';
 import { hostMusicHTML } from './music.js';
-import { ownedBoards, allPlayers } from './state.js';
+import { ownedBoards, allPlayers, isBingo, boardCells } from './state.js';
 import { boardFor } from '../logic/boards.js';
 
 const MAX_BOARDS = 30;
@@ -20,11 +21,11 @@ export function hostLobbyHTML(room, code) {
   const allReady = players.length > 0 && players.every(p => p.ready && ownedBoards(room, p.uid).length);
   const n = room.config.boardsPerPlayer;
   return `
-    ${headerHTML(code, `${L('Anfitrión', 'Host')} · ${ruleLabel(room.config.rule)}${room.round > 1 ? ` · ${L('Partida', 'Game')} ${room.round}` : ''}`)}
+    ${headerHTML(code, `${L('Anfitrión', 'Host')} · ${isBingo(room) ? `Bingo · ${room.config.pattern === 'full' ? L('Cartón lleno', 'Full card') : L('Línea', 'Line')}` : ruleLabel(room.config.rule)}${room.round > 1 ? ` · ${L('Partida', 'Game')} ${room.round}` : ''}`)}
     <section class="panel stack" aria-label="${L('Clave de la sala', 'Room code')}">
       <span class="eyebrow">${L('Comparte esta clave', 'Share this code')}</span>
       <div id="room-code" class="code-big">${esc(code)}</div>
-      <p class="hint">${L('Baraja', 'Deck')}: ${esc(room.deck.meta.name)} · ${esc(room.deck.meta.count)} ${L('cartas', 'cards')} · ${L('hasta', 'up to')} ${esc(n)} ${n == 1 ? L('tablero', 'board') : L('tableros', 'boards')} ${L('por jugador', 'per player')}</p>
+      <p class="hint">${L('Baraja', 'Deck')}: ${esc(room.deck.meta.name)} · ${esc(room.deck.meta.count)} ${terms(room).cards} · ${L('hasta', 'up to')} ${esc(n)} ${isBingo(room) ? (n == 1 ? L('cartón', 'card') : L('cartones', 'cards')) : (n == 1 ? L('tablero', 'board') : L('tableros', 'boards'))} ${L('por jugador', 'per player')}</p>
     </section>
     <section class="panel qr-panel" aria-label="${L('Únete con el código QR', 'Join with the QR code')}">${qrSVG(joinLink(code), L('Código QR para unirse', 'QR code to join'))}
       <div class="stack" style="gap:6px"><h2>${L('Escanea para jugar', 'Scan to play')}</h2><p class="hint">${L('Abre la cámara del teléfono, apunta al código y escribe tu nombre.', 'Open your phone camera, point it at the code and type your name.')}</p></div></section>
@@ -60,9 +61,13 @@ export function playerLobbyHTML(room, uid, previewN, code, editing) {
   const max = room.config.boardsPerPlayer;
   const claims = room.boardClaims || {};
   const ids = cardIds(room.deck);
+  const bingo = isBingo(room); const T = terms(room);
+  const miniBingo = n => `<span class="bthumb mini-bingo">${boardCells(room, n).map(c => `<i>${c === FREE ? '★' : room.deck.cards[c].n}</i>`).join('')}</span>`;
   const nums = Array.from({ length: MAX_BOARDS }, (_, i) => i + 1).map(n => {
     const owner = claims['b' + n]; const isMine = owner === uid;
     const taken = owner && !isMine;
+    if (bingo) return `<button class="board-num" data-n="${n}" aria-pressed="${isMine}" ${taken || me.ready ? 'disabled' : ''} aria-label="${L('Cartón', 'Card')} ${n}${taken ? L(', ocupado', ', taken') : ''}">${miniBingo(n)}
+      <span class="bmeta"><span class="bname">${L('Cartón', 'Card')}</span><span class="bno mono">#${String(n).padStart(2, '0')}</span></span>${taken ? `<span class="btaken">${L('Ocupado', 'Taken')}</span>` : ''}</button>`;
     const lead = room.deck.cards[boardFor(room.config.seed, n, ids)[0]];
     const img = cardImg(lead, true);
     return `<button class="board-num" data-n="${n}" aria-pressed="${isMine}" ${taken || me.ready ? 'disabled' : ''} aria-label="${L('Tablero', 'Board')} ${n}, ${esc(lead.name)}${taken ? L(', ocupado', ', taken') : ''}">
@@ -72,7 +77,7 @@ export function playerLobbyHTML(room, uid, previewN, code, editing) {
   const pv = mine.includes(previewN) ? previewN : mine[0];
   const players = allPlayers(room);
   return `
-    ${headerHTML(code, `${ruleLabel(room.config.rule)}${room.round > 1 ? ` · ${L('Partida', 'Game')} ${room.round}` : ''}`)}
+    ${headerHTML(code, `${bingo ? `Bingo · ${room.config.pattern === 'full' ? L('Cartón lleno', 'Full card') : L('Línea', 'Line')}` : ruleLabel(room.config.rule)}${room.round > 1 ? ` · ${L('Partida', 'Game')} ${room.round}` : ''}`)}
     <section class="panel stack"><div class="row">${avatar(me)}<h2 style="flex:1">${L('Hola', 'Hi')}, ${esc(me.name)}</h2>
         <button id="edit-me" class="btn btn-soft btn-small" type="button" aria-expanded="${!!editing}">${L('Editar', 'Edit')}</button></div>
       ${editing ? `<form id="edit-form" class="stack" novalidate>
@@ -80,13 +85,14 @@ export function playerLobbyHTML(room, uid, previewN, code, editing) {
         <div class="row"><label class="btn btn-soft btn-small">${L('Cambiar foto', 'Change photo')}<input id="edit-photo" class="sr-only" type="file" accept="image/*"></label>
         <button id="edit-save" class="btn btn-blue btn-small" type="submit">${L('Guardar', 'Save')}</button></div></form>` : ''}
       </section>
-    <section class="stack" aria-label="${L('Escoge tu tablero', 'Pick your board')}">
-      <div class="row between" style="align-items:flex-end"><div class="stack" style="gap:2px"><h2>${L('Escoge tu tablero', 'Pick your board')}</h2>
-        <span class="hint">${max === 1 ? '' : L(`Hasta ${max} tableros · `, `Up to ${max} boards · `)}${L('Elegido', 'Picked')}: <strong style="color:var(--primary)">${mine.length ? mine.map(n => esc(room.deck.cards[boardFor(room.config.seed, n, ids)[0]].name)).join(', ') : '—'}</strong></span></div>
+    <section class="stack" aria-label="${bingo ? L('Escoge tu cartón', 'Pick your card') : L('Escoge tu tablero', 'Pick your board')}">
+      <div class="row between" style="align-items:flex-end"><div class="stack" style="gap:2px"><h2>${bingo ? L('Escoge tu cartón', 'Pick your card') : L('Escoge tu tablero', 'Pick your board')}</h2>
+        <span class="hint">${max === 1 ? '' : L(`Hasta ${max} · `, `Up to ${max} · `)}${L('Elegido', 'Picked')}: <strong style="color:var(--primary)">${mine.length ? mine.map(n => bingo ? '#' + String(n).padStart(2, '0') : esc(room.deck.cards[boardFor(room.config.seed, n, ids)[0]].name)).join(', ') : '—'}</strong></span></div>
         <button id="random-board" class="btn btn-soft btn-small" type="button" ${me.ready ? 'disabled' : ''}>${ICON.shuffle}${L('Azar', 'Random')}</button></div>
       <div class="board-picker">${nums}</div></section>
-    ${pv ? `<section class="panel stack" aria-label="${L('Vista previa', 'Preview')}"><h3 id="preview-title">${L('Tablero', 'Board')} Nº ${pv}</h3>
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">${boardFor(room.config.seed, pv, ids).map(id => cardFace(room.deck.cards[id], id, true)).join('')}</div></section>` : ''}
+    ${pv ? `<section class="panel stack" aria-label="${L('Vista previa', 'Preview')}"><h3 id="preview-title">${bingo ? L('Cartón', 'Card') : L('Tablero', 'Board')} Nº ${pv}</h3>
+      ${bingo ? `<div class="bingo-head" aria-hidden="true">${[...LETTERS].map(l => `<span class="b-${l}">${l}</span>`).join('')}</div><div class="bingo-preview">${boardCells(room, pv).map(c => `<span>${c === FREE ? '★' : room.deck.cards[c].n}</span>`).join('')}</div>`
+        : `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">${boardFor(room.config.seed, pv, ids).map(id => cardFace(room.deck.cards[id], id, true)).join('')}</div>`}</section>` : ''}
     <button id="ready" class="btn ${me.ready ? 'btn-soft' : 'btn-blue'} btn-big" aria-pressed="${!!me.ready}" ${mine.length ? '' : 'disabled'}>${me.ready ? L('¡Listo! (tocar para cambiar)', 'Ready! (tap to change)') : L('Listo', 'Ready')}</button>
     ${inviteHTML(code, L('Invita a más jugadores', 'Invite more players'))}
     <section class="panel stack" aria-label="${L('En la sala', 'In the room')}"><h3>${L('En la sala', 'In the room')} (${players.length})</h3>

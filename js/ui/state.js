@@ -1,5 +1,6 @@
 // Deriva el estado de juego de un jugador a partir del objeto sala.
 import { boardFor } from '../logic/boards.js';
+import { bingoBoard, bingoMissing, FREE } from '../logic/bingo.js';
 import { missing, isComplete, canClaim } from '../logic/rules.js';
 import { bkey } from '../net/backend.js';
 import { cardIds } from './common.js';
@@ -15,16 +16,21 @@ export function ownedBoards(room, uid) {
 /** Resultado de un ¡LOTERÍA!: 'win' (tablero lleno), 'false' (no lleno) o 'blocked' (está penalizado). */
 export function evaluateClaim(room, uid) {
   if (!canClaim({ blockedUntilTurn: room.penalties?.[uid], currentTurn: room.turn || 0 })) return 'blocked';
-  return playerView(room, uid).boards.some(b => isComplete(b.cards, b.marked)) ? 'win' : 'false';
+  return playerView(room, uid).boards.some(b => b.missing === 0) ? 'win' : 'false';
 }
+
+export const isBingo = room => room?.config?.game === 'bingo';
+/** Casillas del tablero n: 16 cartas de lotería o 25 casillas de bingo (centro libre). */
+export const boardCells = (room, n, ids = cardIds(room.deck)) => isBingo(room) ? bingoBoard(room.config.seed, n) : boardFor(room.config.seed, n, ids);
 
 export function playerView(room, uid) {
   const ids = cardIds(room.deck);
   const boards = ownedBoards(room, uid).map(n => {
-    const cards = boardFor(room.config.seed, n, ids);
+    const cards = boardCells(room, n, ids);
     const marks = room.marks?.[uid]?.[bkey(n)] || {};
     const marked = new Set(Object.keys(marks).filter(c => room.drawn?.[c] != null));
-    return { n, cards, marked, missing: missing(cards, marked) };
+    const miss = isBingo(room) ? bingoMissing(cards, marked, room.config.pattern) : missing(cards, marked);
+    return { n, cards, marked, missing: miss };
   });
   return { boards, ids };
 }
@@ -37,7 +43,7 @@ export function allPlayers(room) {
 export function rankingInput(room) {
   return allPlayers(room).map(p => {
     const v = playerView(room, p.uid);
-    return { uid: p.uid, boards: v.boards.map(b => b.cards), marked: v.boards.map(b => b.marked), lastMarkAt: p.lastMarkAt };
+    return { uid: p.uid, boards: v.boards.map(b => b.cards), marked: v.boards.map(b => b.marked), missing: v.boards.length ? Math.min(...v.boards.map(b => b.missing)) : undefined, lastMarkAt: p.lastMarkAt };
   }).filter(p => p.boards.length);
 }
 
@@ -52,7 +58,7 @@ export function missingCards(room, uid) {
   const bs = playerView(room, uid).boards;
   if (!bs.length) return [];
   const best = bs.reduce((a, b) => (b.missing < a.missing ? b : a));
-  return best.cards.filter(c => !best.marked.has(c));
+  return best.cards.filter(c => c !== FREE && !best.marked.has(c));
 }
 
 /** A quién le sirve una carta (Papá Trunca): jugadores que la tienen sin marcar; wins = la llenaría. */

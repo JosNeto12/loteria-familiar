@@ -22,8 +22,17 @@ export function toast(msg, ms = 2600) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 
+/** Palabras que cambian entre lotería y bingo. */
+export const terms = room => room?.config?.game === 'bingo'
+  ? { claim: L('¡Bingo!', 'Bingo!'), call: L('¡Cantar Bingo!', 'Call Bingo!'), card: L('bola', 'ball'), cards: L('bolas', 'balls'), board: L('cartón', 'card'), next: L('Sacar siguiente bola', 'Draw next ball'), game: 'Bingo' }
+  : { claim: L('¡Lotería!', 'Lotería!'), call: L('¡Cantar Lotería!', 'Call Lotería!'), card: L('carta', 'card'), cards: L('cartas', 'cards'), board: L('tablero', 'board'), next: L('Cantar siguiente carta', 'Call next card'), game: 'Lotería' };
+
+/** Bola de bingo: letra arriba, número grande. */
+export const ballFace = (card, id) => `<div class="ball b-${esc(card.name[0])}" role="img" aria-label="${esc(card.name)}" data-card-face="${esc(id)}"><span class="bl">${esc(card.name[0])}</span><span class="bn">${esc(card.n)}</span></div>`;
+
 export function cardFace(card, id, thumb = false) {
   if (!card) return '';
+  if (card.ball) return ballFace(card, id);
   const img = cardImg(card, thumb);
   const art = img ? `<img src="${img}" alt="" loading="lazy" decoding="async">` : `<span class="glyph" aria-hidden="true">${esc(initial(card.name.replace(/^(El|La|Los|Las)\s+/i, '')))}</span>`;
   const tr = cardTrans(card);

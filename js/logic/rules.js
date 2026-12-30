@@ -26,7 +26,7 @@ export function canClaim({ blockedUntilTurn, currentTurn }) {
 export function ranking(players, winnerUid) {
   const rows = players.map(p => ({
     uid: p.uid,
-    missing: Math.min(...p.boards.map((b, i) => missing(b, p.marked[i] ?? new Set()))),
+    missing: p.missing ?? Math.min(...p.boards.map((b, i) => missing(b, p.marked[i] ?? new Set()))),
     lastMarkAt: p.lastMarkAt ?? Infinity,
   }));
   rows.sort((a, b) => {

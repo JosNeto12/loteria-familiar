@@ -75,11 +75,14 @@ export class RoomApi {
     await this.db.set(this.r(code, `claims/${uid}`), null);
   }
   dismissClaim(code, uid) { return this.db.set(this.r(code, `claims/${uid}`), null); }
+  /** Globos: el jugador en turno manda su jugada (botella o reventar); el anfitrión la valida y la aplica. */
+  globosAction(code, action) { return this.db.set(this.r(code, `claims/${this.uid}`), { ...action, at: this.db.serverTimestamp() }); }
+  setGlobosState(code, state) { return this.db.set(this.r(code, 'current'), state); }
   writeResults(code, results) { return this.db.update(this.r(code), { results, status: 'ended' }); }
   /** "Jugar de nuevo": limpia la partida, conserva jugadores y tableros, suma la victoria. */
   async playAgain(code) {
     const room = await this.getRoom(code); if (!room) return;
-    const winners = room.results?.reason === 'loteria' ? (room.results.winners?.length ? room.results.winners : [room.results.winner].filter(Boolean)) : [];
+    const winners = room.results && room.results.reason !== 'exhausted' ? (room.results.winners?.length ? room.results.winners : [room.results.winner].filter(Boolean)) : [];
     const ops = { status: 'lobby', turn: 0, round: (room.round || 1) + 1, drawn: null, current: null, marks: null, claims: null, results: null, penalties: null };
     for (const uid of winners) ops[`wins/${uid}`] = (room.wins?.[uid] || 0) + 1;
     for (const uid of Object.keys(room.players || {})) ops[`players/${uid}/ready`] = false;

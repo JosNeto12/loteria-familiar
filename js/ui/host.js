@@ -1,4 +1,4 @@
-import { esc, toast, ruleLabel, cardFace, avatar, cardIds, ICON, isFake, keepAwake } from './common.js';
+import { esc, toast, ruleLabel, cardFace, avatar, cardIds, ICON, isFake, keepAwake, terms } from './common.js';
 import { hostLobbyHTML, bindHostLobby, headerHTML } from './lobby.js';
 import { rankingInput, evaluateClaim, coWinners, whoNeeds, missingCards, allPlayers } from './state.js';
 import { secureInt, pickNext } from '../logic/rng.js';
@@ -35,6 +35,8 @@ export function renderHost(app, api, code) {
     if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
   };
   window.addEventListener('keydown', onKey);
+
+  const modeLabel = () => room.config?.game === 'bingo' ? `Bingo · ${room.config.pattern === 'full' ? L('Cartón lleno', 'Full card') : L('Línea', 'Line')}` : ruleLabel(room.config.rule);
 
   function render() {
     clearTimeout(timer);
@@ -74,17 +76,17 @@ export function renderHost(app, api, code) {
     if (!app.querySelector('#host-game')) {
       revealTurn = undefined;
       preserveMusic(app, () => { app.innerHTML = `<div id="host-game" class="stack">
-        ${headerHTML(code, `${L('Anfitrión', 'Host')} · ${ruleLabel(room.config.rule)}${room.round > 1 ? ` · ${L('Partida', 'Game')} ${room.round}` : ''}`)}
+        ${headerHTML(code, `${L('Anfitrión', 'Host')} · ${modeLabel()}${room.round > 1 ? ` · ${L('Partida', 'Game')} ${room.round}` : ''}`)}
         <div class="host-grid">
           <section class="panel stack" aria-label="${L('Carta en turno', 'Current card')}">
-            <div class="big-card"><div id="now-card">${cur ? '' : `<div class="empty-slot">${L('Toca “Cantar siguiente carta” para empezar', 'Tap “Call next card” to start')}</div>`}</div></div>
+            <div class="big-card"><div id="now-card">${cur ? '' : `<div class="empty-slot">${L(`Toca “${terms(room).next}” para empezar`, `Tap “${terms(room).next}” to start`)}</div>`}</div></div>
             <p id="host-grito" class="host-grito"></p>
             <p id="host-title" class="host-title"></p>
             <p id="host-trans" class="cardtrans" style="text-align:center"></p>
             <p id="host-count" class="hint" style="text-align:center"></p>
-            <button id="draw" class="btn btn-blue btn-big">${L('Cantar siguiente carta', 'Call next card')}</button>
+            <button id="draw" class="btn btn-blue btn-big">${terms(room).next}</button>
             <button id="end" class="btn btn-soft" hidden>${L('Terminar partida', 'End game')}</button>
-            ${isTV() ? `<p class="hint tv-only" style="text-align:center">${L('Pulsa OK en el control para cantar la siguiente carta', 'Press OK on the remote to call the next card')}</p>` : ''}
+            ${isTV() ? `<p class="hint tv-only" style="text-align:center">${L(`Pulsa OK en el control: ${terms(room).next.toLowerCase()}`, `Press OK on the remote: ${terms(room).next.toLowerCase()}`)}</p>` : ''}
             <label class="switch" ${isTV() ? 'hidden' : ''}><input id="trunca-toggle" type="checkbox" ${truncaOn ? 'checked' : ''}><span><strong>${L('Papá Trunca', 'Papá Trunca')}</strong> · ${L('ver la siguiente carta (solo tú)', 'see the next card (only you)')}</span></label>
           </section>
           <div class="stack">
@@ -119,10 +121,10 @@ export function renderHost(app, api, code) {
         app.querySelector('#host-trans').textContent = cardTrans(card);
       }
     }
-    app.querySelector('#host-count').textContent = cur ? L(`Carta ${turn} de ${ids.length}`, `Card ${turn} of ${ids.length}`) : L(`${ids.length} cartas en la baraja`, `${ids.length} cards in the deck`);
+    app.querySelector('#host-count').textContent = cur ? L(`${terms(room).card[0].toUpperCase() + terms(room).card.slice(1)} ${turn} de ${ids.length}`, `${terms(room).card[0].toUpperCase() + terms(room).card.slice(1)} ${turn} of ${ids.length}`) : L(`${ids.length} ${terms(room).cards} en total`, `${ids.length} ${terms(room).cards} in total`);
     const draw = app.querySelector('#draw');
     draw.disabled = drawing || !!revealing || left.length === 0;
-    draw.innerHTML = left.length ? (revealing ? (api.serverNow() < cur.revealAt ? L('Volteando…', 'Flipping…') : L('Dando tiempo de marcar…', 'Giving time to mark…')) : `${ICON.next}<span>${L('Cantar siguiente carta', 'Call next card')}</span>`) : L('Ya no quedan cartas', 'No cards left');
+    draw.innerHTML = left.length ? (revealing ? (api.serverNow() < cur.revealAt ? L('Volteando…', 'Flipping…') : L('Dando tiempo de marcar…', 'Giving time to mark…')) : `${ICON.next}<span>${terms(room).next}</span>`) : L(`Ya no quedan ${terms(room).cards}`, `No ${terms(room).cards} left`);
     app.querySelector('#end').hidden = left.length !== 0;
     if (isTV() && !draw.disabled && document.activeElement !== draw) draw.focus({ preventScroll: true });
     const hist = ids.filter(id => room.drawn?.[id] != null && id !== cur?.cardId).sort((a, b) => room.drawn[b] - room.drawn[a]);
@@ -157,7 +159,7 @@ export function renderHost(app, api, code) {
     const slot = app.querySelector('#next-card'); if (!slot) return;
     const card = nextCard && room.deck.cards[nextCard];
     if (slot.dataset.card !== (nextCard || '')) { slot.dataset.card = nextCard || ''; slot.innerHTML = card ? cardFace(card, nextCard, true) : `<div class="empty-slot">${L('Sin cartas', 'No cards')}</div>`; }
-    app.querySelector('#next-name').textContent = card ? card.name : L('Ya no quedan cartas', 'No cards left');
+    app.querySelector('#next-name').textContent = card ? card.name : L(`Ya no quedan ${terms(room).cards}`, `No ${terms(room).cards} left`);
     const needs = card ? whoNeeds(room, nextCard) : [];
     const falta = n => n === 1 ? L('falta 1', '1 left') : L(`faltan ${n}`, `${n} left`);
     app.querySelector('#who-needs').innerHTML = !card ? '' : needs.length
@@ -197,7 +199,7 @@ export function renderHost(app, api, code) {
       }
       if (verdict === 'blocked') { await api.dismissClaim(code, uid); continue; }
       await api.penalize(code, uid, (room.turn || 0) + FALSE_CLAIM_PENALTY);
-      toast(L(`${room.players[uid]?.name || 'Alguien'} cantó lotería sin tener el tablero lleno.`, `${room.players[uid]?.name || 'Someone'} called lotería without a full board.`));
+      toast(L(`${room.players[uid]?.name || 'Alguien'} cantó ${terms(room).game.toLowerCase()} sin tenerlo completo.`, `${room.players[uid]?.name || 'Someone'} called ${terms(room).game.toLowerCase()} without having it.`));
     }
   }
 

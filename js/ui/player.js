@@ -1,8 +1,9 @@
 import { FALSE_CLAIM_PENALTY } from '../logic/rules.js';
-import { esc, toast, ruleLabel, ICON, isFake, keepAwake, initial, colorFor, cardImg, avatar } from './common.js';
+import { esc, toast, ruleLabel, ICON, isFake, keepAwake, initial, colorFor, cardImg, avatar, terms } from './common.js';
+import { FREE, LETTERS } from '../logic/bingo.js';
 import { BOARD_SIZE } from '../logic/boards.js';
 import { playerLobbyHTML, bindPlayerLobby, headerHTML } from './lobby.js';
-import { playerView } from './state.js';
+import { playerView, isBingo } from './state.js';
 import { canMark, canClaim, isComplete } from '../logic/rules.js';
 import { playReveal } from './reveal.js';
 import { applyTheme } from './theme.js';
@@ -60,7 +61,7 @@ export function renderPlayer(app, api, code) {
     if (lastPenalty !== null && penalty > lastPenalty) toast(L(`¡Lotería falsa! No puedes cantar por ${penalty - turn} turnos.`, `False lotería! You can't call for ${penalty - turn} turns.`), 4000);
     lastPenalty = penalty;
     // Solo cuentan marcas ya confirmadas por el servidor (evita penalidades injustas si la última llegó tarde).
-    const anyComplete = v.boards.some(b => isComplete(b.cards, b.marked) && !b.cards.some(c => pending.has(b.n + ':' + c)));
+    const anyComplete = v.boards.some(b => b.missing === 0 && !b.cards.some(c => pending.has(b.n + ':' + c)));
     const bellOn = anyComplete && canClaim({ blockedUntilTurn: penalty, currentTurn: turn }) && claimedTurn !== turn;
 
     // El esqueleto se crea una vez; después solo se actualiza en su lugar (no se pierden toques).
@@ -79,9 +80,10 @@ export function renderPlayer(app, api, code) {
             <div class="board-head desk-only"><div class="stack" style="gap:2px"><h2 id="board-name"></h2><span class="hint">${L('Toca cada carta cuando salga', 'Tap each card when it is called')} · ${L('Marcadas', 'Marked')}: <strong class="mono" id="fichas-d" style="color:var(--primary)"></strong></span></div></div>
             <div class="status mob-only"><span>${L('Fichas', 'Marked')}: <strong id="fichas"></strong></span><span class="hint" id="players-n"></span></div>
             <div id="tabs" class="tabs" role="tablist"></div>
-            <div id="board" role="tabpanel" aria-label="${L('Tablero 4 por 4', '4 by 4 board')}"></div>
+            ${isBingo(room) ? `<div class="bingo-head" aria-hidden="true">${[...LETTERS].map(l => `<span class="b-${l}">${l}</span>`).join('')}</div>` : ''}
+            <div id="board" class="${isBingo(room) ? 'bingo' : ''}" role="tabpanel" aria-label="${isBingo(room) ? L('Cartón de bingo 5 por 5', '5 by 5 bingo card') : L('Tablero 4 por 4', '4 by 4 board')}"></div>
             <p id="penalty-note" class="warn" hidden></p>
-            <button id="bell" class="btn btn-orange btn-big">${ICON.campaign}<span>${L('¡Cantar Lotería!', 'Call Lotería!')}</span></button>
+            <button id="bell" class="btn btn-orange btn-big">${ICON.campaign}<span>${terms(room).call}</span></button>
             ${rulesBoxHTML(room.config)}
             <div id="player-music">${playerMusicHTML(room.config.music, musicOpen)}</div>
           </div>
@@ -114,10 +116,11 @@ export function renderPlayer(app, api, code) {
     const falta = n => n === 1 ? L('falta 1', '1 left') : L(`faltan ${n}`, `${n} left`);
     const drawnIds = Object.keys(room.drawn || {}).filter(id => id !== cur?.cardId).sort((x, y) => room.drawn[y] - room.drawn[x]);
     app.querySelector('#before').textContent = drawnIds.length ? L('Antes: ', 'Before: ') + drawnIds.slice(0, 3).map(id => room.deck.cards[id]?.name).join(' · ') : (cur ? L(`Carta ${turn} de ${room.deck.meta.count}`, `Card ${turn} of ${room.deck.meta.count}`) : '');
-    app.querySelector('#head-sub').textContent = `${L('Tablero', 'Board')} #${String(board.n).padStart(2, '0')} · ${ruleLabel(room.config.rule)}`;
-    const fichas = `${board.cards.length - board.missing}/${board.cards.length}`;
+    app.querySelector('#head-sub').textContent = isBingo(room) ? `Bingo · ${L('Cartón', 'Card')} #${String(board.n).padStart(2, '0')} · ${room.config.pattern === 'full' ? L('Cartón lleno', 'Full card') : L('Línea', 'Line')}` : `${L('Tablero', 'Board')} #${String(board.n).padStart(2, '0')} · ${ruleLabel(room.config.rule)}`;
+    const total = isBingo(room) ? (room.config.pattern === 'full' ? 24 : 5) : board.cards.length;
+    const fichas = isBingo(room) && room.config.pattern !== 'full' ? `${L('faltan', 'left')} ${board.missing}` : `${total - board.missing}/${total}`;
     app.querySelector('#fichas').textContent = fichas; app.querySelector('#fichas-d').textContent = fichas;
-    app.querySelector('#board-name').textContent = `${L('Tu tablero', 'Your board')}: ${room.deck.cards[board.cards[0]]?.name || '#' + board.n}`;
+    app.querySelector('#board-name').textContent = isBingo(room) ? `${L('Tu cartón', 'Your card')} #${String(board.n).padStart(2, '0')}` : `${L('Tu tablero', 'Your board')}: ${room.deck.cards[board.cards[0]]?.name || '#' + board.n}`;
     renderPlayersBox();
     const np = Object.keys(room.players || {}).length;
     app.querySelector('#players-n').textContent = np === 1 ? L('1 jugador en sala', '1 player in the room') : L(`${np} jugadores en sala`, `${np} players in the room`);
@@ -132,6 +135,7 @@ export function renderPlayer(app, api, code) {
   }
 
   function rulesBoxHTML(cfg) {
+    if (cfg.game === 'bingo') return bingoRulesHTML(cfg);
     const fam = cfg.rule === 'familiar', bp = cfg.boardsPerPlayer || 1, sec = Math.round((cfg.gritoMs ?? 3000) / 1000);
     const li = [
       fam ? L('Si no marcas la carta a tiempo, queda bloqueada un turno y después la puedes marcar.', "If you don't mark a card in time, it's locked for one turn and then you can mark it.")
@@ -144,13 +148,26 @@ export function renderPlayer(app, api, code) {
     return `<section id="rules-box" class="panel stack rules-box" aria-label="${L('Reglas de esta sala', 'Rules for this room')}"><h3>${ruleLabel(cfg.rule)}</h3><ul>${li.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
   }
 
+  function bingoRulesHTML(cfg) {
+    const li = [
+      cfg.pattern === 'full' ? L('Gana quien llene todo su cartón y cante ¡Bingo!', 'Whoever fills the whole card and calls Bingo! wins.')
+        : L('Gana quien complete una línea (fila, columna o diagonal) y cante ¡Bingo!', 'Whoever completes a line (row, column or diagonal) and calls Bingo! wins.'),
+      L('El centro es libre: ya cuenta como marcado.', 'The center is free: it already counts as marked.'),
+      L('Si se te pasa una bola, espera una bola más y luego la puedes marcar.', 'If you miss a ball, wait one more ball and then you can mark it.'),
+      L(`Si cantas Bingo sin tenerlo, no puedes volver a cantar por ${FALSE_CLAIM_PENALTY} bolas.`, `Call Bingo without having it and you can't call again for ${FALSE_CLAIM_PENALTY} balls.`),
+      (cfg.boardsPerPlayer || 1) > 1 ? L(`Cada jugador puede jugar hasta ${cfg.boardsPerPlayer} cartones.`, `Each player can play up to ${cfg.boardsPerPlayer} cards.`) : L('Un cartón por jugador.', 'One card per player.'),
+    ];
+    return `<section id="rules-box" class="panel stack rules-box" aria-label="${L('Reglas de esta sala', 'Rules for this room')}"><h3>${cfg.pattern === 'full' ? L('Bingo · cartón lleno', 'Bingo · full card') : L('Bingo · línea', 'Bingo · line')}</h3><ul>${li.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
+  }
+
   function renderPlayersBox() {
+    const size = isBingo(room) ? (room.config.pattern === 'full' ? 24 : 5) : BOARD_SIZE;
     const ps = Object.entries(room.players || {}).map(([u, p]) => {
-      const bs = playerView(room, u).boards; const best = bs.length ? Math.min(...bs.map(b => b.missing)) : BOARD_SIZE;
-      return { u, p, done: BOARD_SIZE - best };
+      const bs = playerView(room, u).boards; const best = bs.length ? Math.min(...bs.map(b => b.missing)) : size;
+      return { u, p, done: size - best };
     }).sort((a, b) => b.done - a.done);
     app.querySelector('#pl-n').textContent = ps.length;
-    const html = ps.map(({ u, p, done }) => `<div class="pl-row">${avatar(p)}<span class="name">${esc(p.name)}${u === uid ? ` ${L('(Tú)', '(You)')}` : ''}</span><strong class="mono">${done}/${BOARD_SIZE}</strong></div>`).join('');
+    const html = ps.map(({ u, p, done }) => `<div class="pl-row">${avatar(p)}<span class="name">${esc(p.name)}${u === uid ? ` ${L('(Tú)', '(You)')}` : ''}</span><strong class="mono">${done}/${size}</strong></div>`).join('');
     const el = app.querySelector('#players-list'); if (el.innerHTML !== html) el.innerHTML = html;
   }
 
@@ -165,14 +182,18 @@ export function renderPlayer(app, api, code) {
     if (el.dataset.board !== String(board.n) || el.children.length !== board.cards.length) {
       el.dataset.board = board.n;
       el.innerHTML = board.cards.map(id => {
-        const c = room.deck.cards[id]; const img = cardImg(c, true); const tr = cardTrans(c);
+        if (id === FREE) return `<div class="tile free" data-free="1" aria-label="${L('Casilla libre', 'Free space')}"><span class="star">★</span><span class="tname">${L('Libre', 'Free')}</span></div>`;
+        const c = room.deck.cards[id];
+        if (c.ball) return `<button class="tile ball-tile b-${esc(c.name[0])}" data-card="${esc(id)}"><span class="bnum">${esc(c.n)}</span><span class="extra"></span></button>`; const img = cardImg(c, true); const tr = cardTrans(c);
         const art = img ? `<img src="${img}" alt="" decoding="async">` : `<span class="g" aria-hidden="true">${esc(initial(c.name.replace(/^(El|La|Los|Las)\s+/i, '')))}</span>`;
         return `<button class="tile${img ? ' has-img' : ''}" data-card="${esc(id)}"><span class="tn">${esc(String(c.n).padStart(2, '0'))}</span><span class="tart" style="background:${img ? 'transparent' : colorFor(c.n)}">${art}</span><span class="tname">${esc(c.name)}</span>${tr ? `<span class="ttrans">${esc(tr)}</span>` : ''}<span class="extra"></span></button>`;
       }).join('');
     }
     [...el.children].forEach(t => {
+      if (t.dataset.free) return;
       const st = tileState(t.dataset.card, board, turn, cur); const { extra, state } = st;
-      const cls = st.cls + (t.classList.contains('has-img') ? ' has-img' : '');
+      const keep = ['has-img', 'ball-tile', ...[...LETTERS].map(l => 'b-' + l)].filter(k => t.classList.contains(k));
+      const cls = [st.cls, ...keep].join(' ');
       if (t.className !== cls) t.className = cls;
       const ex = t.querySelector('.extra'); if (ex.innerHTML !== extra) ex.innerHTML = extra;
       const c = room.deck.cards[t.dataset.card]; const tr = cardTrans(c);
@@ -212,7 +233,7 @@ export function renderPlayer(app, api, code) {
   async function onBell() {
     if (claimedTurn === room.turn) return;
     claimedTurn = room.turn; renderGame();
-    toast(L('¡Cantaste lotería! El anfitrión está revisando…', 'You called lotería! The host is checking…'), 4000);
+    toast(isBingo(room) ? L('¡Cantaste bingo! El anfitrión está revisando…', 'You called bingo! The host is checking…') : L('¡Cantaste lotería! El anfitrión está revisando…', 'You called lotería! The host is checking…'), 4000);
     try { await api.claimLoteria(code); } catch { claimedTurn = null; toast(L('No se pudo enviar. Intenta de nuevo.', "Couldn't send it. Try again.")); renderGame(); }
   }
 
