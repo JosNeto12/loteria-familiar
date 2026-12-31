@@ -469,3 +469,8 @@ html[data-tv] .lane-balloons{max-width:130px}
 .fx-bit{width:10px;height:10px;border-radius:3px;margin:-5px 0 0 -5px}
 .fx-confetti{border-radius:2px}
 .bottle-board .bottle.chosen{background:transparent}
+/* ===== Reverso de la carta según el tema ===== */
+.flip>.back{background:#f5ecd8 url(../backs/navidad.webp) center/cover no-repeat;border:1px solid rgba(0,0,0,.25);color:transparent;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+[data-theme="finanio"] .flip>.back{background-image:url(../backs/finanio.webp);background-color:#111}
+[data-theme="cumple"] .flip>.back{background-image:url(../backs/cumple.webp);background-color:#c0f}
+[data-theme="casual"] .flip>.back{background-image:url(../backs/casual.webp);background-color:#c25b2c}
