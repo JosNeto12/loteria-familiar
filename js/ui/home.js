@@ -3,6 +3,7 @@ import { secureSeed } from '../logic/rng.js';
 import { DEFAULT_DECK } from '../logic/deck.js';
 import { esc, toast, avatar, ICON } from './common.js';
 import { isTV } from './tv.js';
+import { slidePill, smoothDetails } from './fx.js';
 import { brandHeaderHTML, brandName, brandSub, brandHero } from './brand.js';
 import { THEMES, applyTheme, modeToggleHTML, themeLabel } from './theme.js';
 import { parseMusic } from '../logic/music.js';
@@ -28,7 +29,7 @@ export function renderHome(app, api, prefillCode, openCreate, game = 'loteria', 
   const pending = takePendingDeck();
   if (pending && G === 'loteria') { deck = pending; mode = 'create'; deckNote = L(`Baraja: ${deck.meta.name} (${deck.meta.count} cartas) · hecha en el Creador`, `Deck: ${deck.meta.name} (${deck.meta.count} cards) · made in the Creator`); }
 
-  let codePreview = makeRoomCode();
+  let codePreview = makeRoomCode(), lastTab = null;
   function draw() {
     const tab = mode === 'join' ? 'join' : 'create';
     app.innerHTML = `
@@ -83,6 +84,9 @@ export function renderHome(app, api, prefillCode, openCreate, game = 'loteria', 
   }
 
   function bind() {
+    const seg = app.querySelector('.seg'); const tabIdx = mode === 'join' ? 1 : 0;
+    if (seg) { slidePill(seg, lastTab, tabIdx); lastTab = tabIdx; }
+    smoothDetails(app.querySelector('#more-opts'));
     if (tv) app.querySelector('#create-room')?.focus({ preventScroll: true });
     app.querySelector('#create')?.addEventListener('click', () => { if (mode !== 'create') { mode = 'create'; draw(); } });
     app.querySelector('#join-open')?.addEventListener('click', () => { if (mode !== 'join') { mode = 'join'; draw(); } });

@@ -11,7 +11,7 @@ import { hostMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
 import { isTV, isOkKey } from './tv.js';
 import { nextGameHTML, bindNextGame, watchGame } from './nextgame.js';
-import { celebrateOnce } from './fx.js';
+import { celebrateOnce, countText } from './fx.js';
 
 // Tiempo mínimo para marcar después del volteo, antes de poder sacar la siguiente carta (2 s de pista + 3 s).
 const MIN_MARK_MS = isFake() && new URLSearchParams(location.search).has('fast') ? 0 : 5000;
@@ -121,7 +121,7 @@ export function renderHost(app, api, code) {
         app.querySelector('#host-trans').textContent = cardTrans(card);
       }
     }
-    app.querySelector('#host-count').textContent = cur ? L(`${terms(room).card[0].toUpperCase() + terms(room).card.slice(1)} ${turn} de ${ids.length}`, `${terms(room).card[0].toUpperCase() + terms(room).card.slice(1)} ${turn} of ${ids.length}`) : L(`${ids.length} ${terms(room).cards} en total`, `${ids.length} ${terms(room).cards} in total`);
+    countText(app.querySelector('#host-count'), cur ? L(`${terms(room).card[0].toUpperCase() + terms(room).card.slice(1)} ${turn} de ${ids.length}`, `${terms(room).card[0].toUpperCase() + terms(room).card.slice(1)} ${turn} of ${ids.length}`) : L(`${ids.length} ${terms(room).cards} en total`, `${ids.length} ${terms(room).cards} in total`));
     const draw = app.querySelector('#draw');
     draw.disabled = drawing || !!revealing || left.length === 0;
     draw.innerHTML = left.length ? (revealing ? (api.serverNow() < cur.revealAt ? L('Volteando…', 'Flipping…') : L('Dando tiempo de marcar…', 'Giving time to mark…')) : `${ICON.next}<span>${terms(room).next}</span>`) : L(`Ya no quedan ${terms(room).cards}`, `No ${terms(room).cards} left`);

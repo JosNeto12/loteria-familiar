@@ -11,7 +11,7 @@ import { L, cardTrans, gritoFor } from './i18n.js';
 import { playerMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
 import { watchGame } from './nextgame.js';
-import { celebrateOnce } from './fx.js';
+import { celebrateOnce, countText } from './fx.js';
 
 const MSG = () => ({
   'tarde': L('Llegaste tarde: esa casilla se perdió.', 'Too late: that square is lost.'),
@@ -123,7 +123,7 @@ export function renderPlayer(app, api, code) {
     app.querySelector('#head-sub').textContent = isBingo(room) ? `Bingo · ${L('Cartón', 'Card')} #${String(board.n).padStart(2, '0')} · ${room.config.pattern === 'full' ? L('Cartón lleno', 'Full card') : L('Línea', 'Line')}` : `${L('Tablero', 'Board')} #${String(board.n).padStart(2, '0')} · ${ruleLabel(room.config.rule)}`;
     const total = isBingo(room) ? (room.config.pattern === 'full' ? 24 : 5) : board.cards.length;
     const fichas = isBingo(room) && room.config.pattern !== 'full' ? `${L('faltan', 'left')} ${board.missing}` : `${total - board.missing}/${total}`;
-    app.querySelector('#fichas').textContent = fichas; app.querySelector('#fichas-d').textContent = fichas;
+    countText(app.querySelector('#fichas'), fichas); countText(app.querySelector('#fichas-d'), fichas);
     app.querySelector('#board-name').textContent = isBingo(room) ? `${L('Tu cartón', 'Your card')} #${String(board.n).padStart(2, '0')}` : `${L('Tu tablero', 'Your board')}: ${room.deck.cards[board.cards[0]]?.name || '#' + board.n}`;
     renderPlayersBox();
     const np = Object.keys(room.players || {}).length;

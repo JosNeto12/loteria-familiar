@@ -83,3 +83,68 @@ export function celebrate(root) {
 let lastWin = null;
 /** Celebra una sola vez por partida (la pantalla se vuelve a dibujar con cada cambio de la sala). */
 export function celebrateOnce(root, key) { if (lastWin === key) return; lastWin = key; celebrate(root); }
+
+// ===== Detalles de interfaz (ideas de animate-ui, hechas aquí con Motion) =====
+
+/** Pestañas: una píldora se desliza de la opción anterior a la elegida. */
+export function slidePill(seg, from, to) {
+  if (!seg) return;
+  let pill = seg.querySelector('.seg-pill');
+  if (!pill) { pill = document.createElement('span'); pill.className = 'seg-pill'; pill.setAttribute('aria-hidden', 'true'); seg.prepend(pill); }
+  seg.classList.add('has-pill');
+  const btns = seg.querySelectorAll('.seg-btn'); const b = btns[to]; if (!b) return;
+  const place = el => ({ left: el.offsetLeft + 'px', width: el.offsetWidth + 'px' });
+  if (!on() || from == null || from === to || !btns[from]) { Object.assign(pill.style, place(b)); return; }
+  count();
+  const a = btns[from];
+  Object.assign(pill.style, place(b));
+  M.animate(pill, { x: [a.offsetLeft - b.offsetLeft, 0], width: [a.offsetWidth + 'px', b.offsetWidth + 'px'] }, { type: M.spring, stiffness: 420, damping: 32 });
+}
+
+/** Contador animado: el número del texto sube o baja hasta el nuevo valor y da un saltito. */
+const lastNums = new WeakMap();
+export function countText(el, text) {
+  if (!el) return;
+  const m = /-?\d+/.exec(text); const n = m ? Number(m[0]) : null;
+  const prev = lastNums.get(el) ?? (el.dataset.n != null ? Number(el.dataset.n) : null);
+  lastNums.set(el, n);
+  if (!on() || n == null || prev == null || prev === n) { if (el.textContent !== text) el.textContent = text; return; }
+  count();
+  const [pre, post] = [text.slice(0, m.index), text.slice(m.index + m[0].length)];
+  M.animate(prev, n, { duration: 0.45, ease: 'easeOut', onUpdate: v => { el.textContent = pre + Math.round(v) + post; } });
+  M.animate(el, { scale: [1, 1.25, 1] }, { duration: 0.35 });
+}
+
+/** <details> que se abre y se cierra suave. */
+export function smoothDetails(d) {
+  if (!d || d.dataset.smooth) return; d.dataset.smooth = '1';
+  const sum = d.querySelector('summary'); const body = sum?.nextElementSibling; if (!body) return;
+  sum.addEventListener('click', e => {
+    if (!on()) return;
+    e.preventDefault(); count();
+    if (!d.open) {
+      d.open = true;
+      M.animate(body, { height: ['0px', body.scrollHeight + 'px'], opacity: [0, 1] }, { duration: 0.28, ease: 'easeOut' }).then(() => { body.style.height = ''; });
+    } else {
+      M.animate(body, { height: [body.scrollHeight + 'px', '0px'], opacity: [1, 0] }, { duration: 0.22, ease: 'easeIn' }).then(() => { d.open = false; body.style.height = ''; body.style.opacity = ''; });
+    }
+  });
+}
+
+/** Botones que se hunden al tocarlos y rebotan al soltar (un solo listener para toda la app). */
+export function pressable(root = document) {
+  const sel = '.btn, .seg-btn, .game-card, .color-opt, .board-num, .tile, .bottle';
+  root.addEventListener('pointerdown', e => {
+    const b = e.target.closest(sel); if (!b || b.disabled || !on()) return;
+    M.animate(b, { scale: 0.95 }, { duration: 0.08 });
+    const up = () => { M.animate(b, { scale: 1 }, { type: M.spring, stiffness: 500, damping: 15 }); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+}
+
+/** Aviso que entra deslizándose desde abajo. */
+export function toastIn(t) {
+  if (!on() || !t) return;
+  count();
+  M.animate(t, { y: [40, 0], opacity: [0, 1] }, { type: M.spring, stiffness: 380, damping: 26 });
+}

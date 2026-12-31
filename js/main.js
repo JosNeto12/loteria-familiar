@@ -9,8 +9,10 @@ import { toast } from './ui/common.js';
 import { applyTheme } from './ui/theme.js';
 import { L } from './ui/i18n.js';
 import { isTV } from './ui/tv.js';
+import { pressable } from './ui/fx.js';
 
 if (isTV()) document.documentElement.dataset.tv = '1';
+pressable();
 
 const app = document.getElementById('app');
 let cleanup = () => {}, routeN = 0;

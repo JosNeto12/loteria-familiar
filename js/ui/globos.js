@@ -10,7 +10,7 @@ import { secureInt } from '../logic/rng.js';
 import { COLORS, colorByN, bottleCols, canOpen, startState, shake, pop, skip, standings } from '../logic/globos.js';
 import { ownedBoards, allPlayers } from './state.js';
 import { nextGameHTML, bindNextGame, watchGame } from './nextgame.js';
-import { shakeBottle, popIn, inflatePop, burst, celebrateOnce } from './fx.js';
+import { shakeBottle, popIn, inflatePop, burst, celebrateOnce, countText } from './fx.js';
 
 const fast = () => isFake() && new URLSearchParams(location.search).has('fast');
 const SHAKE_MS = () => (fast() ? 50 : 2000);      // la botella se agita 2 s antes de abrirse
@@ -184,7 +184,7 @@ export function renderGlobos(app, api, code, asHost) {
     // Orden de turnos (a un lado): sorteado en cada partida.
     const turnList = `<aside class="g-turns" aria-label="${L('Orden de turnos', 'Turn order')}"><h3>${L('Turnos', 'Turns')}</h3><ol>${s.order.map(u => {
       const n = s.balloons[u] || 0;
-      return `<li class="${u === s.who ? 'now' : ''}${n ? '' : ' out'}" style="--c:${C(u).hex}">${avatar(P(u))}<span class="name">${esc(P(u).name)}${u === uid ? ` ${L('(Tú)', '(You)')}` : ''}</span><span class="mono gn">${n}<span class="dot"></span></span></li>`;
+      return `<li class="${u === s.who ? 'now' : ''}${n ? '' : ' out'}" style="--c:${C(u).hex}">${avatar(P(u))}<span class="name">${esc(P(u).name)}${u === uid ? ` ${L('(Tú)', '(You)')}` : ''}</span><span class="mono gn"><span class="gn-n" data-u="${esc(u)}">${n}</span><span class="dot"></span></span></li>`;
     }).join('')}</ol></aside>`;
 
     // Tablero de botellas: una por globo, ya asignadas.
@@ -244,6 +244,7 @@ export function renderGlobos(app, api, code, asHost) {
     });
     // Movimientos: botella agitándose, pantalla de reventar y "¡PUM!" (también en los carriles del anfitrión).
     if (shaking && pickedBottle != null) shakeBottle(app.querySelector(`.bottle[data-b="${pickedBottle}"]`), SHAKE_MS(), Date.now() - shakeStart);
+    popsNow.forEach(u => { const el = app.querySelector(`.gn-n[data-u="${CSS.escape(u)}"]`); if (el) { el.dataset.n = s.balloons[u] + 1; countText(el, String(s.balloons[u])); } });
     if (s.step === 'pop' && fxPopSeq !== s.seq) { fxPopSeq = s.seq; popIn(app.querySelector('.pop-card')); }
     if (overlay.includes('flash') && fxFlashSeq !== s.seq) { fxFlashSeq = s.seq; const big = app.querySelector('.pop-screen.flash .pop-big'); if (big && !s.last?.saved) burst(big, C(s.last.target).hex, 22); }
     app.querySelectorAll('.lane-balloons .just-popped').forEach(el => burst(el, getComputedStyle(el.closest('.lane')).getPropertyValue('--c'), 10));

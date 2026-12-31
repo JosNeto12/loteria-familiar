@@ -1,3 +1,4 @@
+import { toastIn } from './fx.js';
 import { joinLink } from './tv.js';
 // Utilidades de interfaz: escape, toasts, carta, avatar, íconos.
 import { L, cardTrans } from './i18n.js';
@@ -18,7 +19,7 @@ export function cardImg(card, thumb = false) {
 let toastTimer;
 export function toast(msg, ms = 2600) {
   const t = document.getElementById('toast');
-  t.textContent = msg; t.hidden = false;
+  const wasHidden = t.hidden; t.textContent = msg; t.hidden = false; if (wasHidden) toastIn(t);
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 
