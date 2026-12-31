@@ -18,12 +18,17 @@ export const colorByN = n => COLORS.find(c => c.n === Number(n));
 export const BOTTLES = 6;
 
 const alive = s => s.order.filter(u => (s.balloons[u] || 0) > 0);
+const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-/** Estado inicial: orden de turnos al azar. rnd(k) devuelve un entero en [0, k). */
+/** Columnas del tablero de botellas: casi cuadrado (32 botellas → 6 columnas). */
+export const bottleCols = n => Math.max(1, Math.ceil(Math.sqrt(n)));
+
+/** Estado inicial. Hay tantas botellas como globos; cada botella ya trae el globo de un jugador (sorteado por partida).
+ *  El orden de turnos también se sortea en cada partida. rnd(k) devuelve un entero en [0, k). */
 export function startState(uids, balloons, rnd) {
-  const order = uids.slice();
-  for (let i = order.length - 1; i > 0; i--) { const j = rnd(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
-  return { order, who: order[0], seq: 1, step: 'pick', balloons: Object.fromEntries(order.map(u => [u, balloons])), out: [], total: balloons };
+  const order = shuffle(uids.slice(), rnd);
+  const bottles = shuffle(order.flatMap(u => Array(balloons).fill(u)), rnd);
+  return { order, who: order[0], seq: 1, step: 'pick', balloons: Object.fromEntries(order.map(u => [u, balloons])), out: [], total: balloons, bottles, opened: {} };
 }
 
 /** Siguiente jugador vivo después de `from` (en el orden de turnos). */
@@ -33,10 +38,13 @@ export function nextAlive(s, from) {
   return null;
 }
 
-/** Al agitar: sale el color de uno de los jugadores vivos, todos con la misma probabilidad. */
-export function shake(s, bottle, rnd) {
-  const live = alive(s);
-  return { ...s, step: 'pop', bottle, target: live[rnd(live.length)] };
+/** ¿Se puede abrir esta botella? */
+export const canOpen = (s, b) => Number.isInteger(b) && b >= 0 && b < s.bottles.length && !s.opened?.[b];
+
+/** Abrir una botella: sale el globo que ya traía. */
+export function shake(s, bottle) {
+  if (!canOpen(s, bottle)) return s;
+  return { ...s, step: 'pop', bottle, target: s.bottles[bottle] };
 }
 
 /** Reventar (o salvarse si salió el propio color y la regla es 'safe'). Devuelve el nuevo estado. */
@@ -45,13 +53,18 @@ export function pop(s, ownColor = 'pop') {
   const balloons = { ...s.balloons };
   if (!saved) balloons[s.target] = Math.max(0, (balloons[s.target] || 0) - 1);
   const out = !saved && balloons[s.target] === 0 ? [...s.out, s.target] : s.out;
-  const t = { ...s, balloons, out, last: { who: s.who, target: s.target, saved, bottle: s.bottle } };
+  const opened = { ...(s.opened || {}), [s.bottle]: true };
+  const t = { ...s, balloons, out, opened, last: { who: s.who, target: s.target, saved, bottle: s.bottle } };
   const live = alive(t);
-  if (live.length <= 1) return { ...t, step: 'over', winner: live[0] ?? s.who, target: null, bottle: null };
+  const left = t.bottles.some((_, i) => !opened[i]);
+  if (live.length <= 1 || !left) {
+    const top = live.sort((a, b) => balloons[b] - balloons[a])[0];
+    return { ...t, step: 'over', winner: top ?? s.who, target: null, bottle: null };
+  }
   return { ...t, who: nextAlive(t, s.who), seq: s.seq + 1, step: 'pick', target: null, bottle: null };
 }
 
-/** Saltar el turno de quien no está (sin reventar nada). */
+/** Saltar el turno de quien no está (sin abrir botella). */
 export function skip(s) {
   return { ...s, who: nextAlive(s, s.who), seq: s.seq + 1, step: 'pick', target: null, bottle: null, last: { who: s.who, skipped: true } };
 }
@@ -59,5 +72,6 @@ export function skip(s) {
 /** Clasificación final: el ganador, luego los que más aguantaron (los últimos en quedarse sin globos). */
 export function standings(s) {
   const live = alive(s).sort((a, b) => s.balloons[b] - s.balloons[a]);
+  if (s.winner && live.includes(s.winner)) live.splice(live.indexOf(s.winner), 1), live.unshift(s.winner);
   return [...live, ...s.out.slice().reverse()];
 }

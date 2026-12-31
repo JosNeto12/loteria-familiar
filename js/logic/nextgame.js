@@ -8,7 +8,7 @@ const gameOf = c => c?.game || 'loteria';
 /** Ajustes propios de cada juego (se recuerdan en config.saved para cuando se vuelva a ese juego). */
 const own = c => {
   const g = gameOf(c);
-  if (g === 'globos') return { ownColor: c.ownColor, balloons: c.balloons };
+  if (g === 'globos') return { ownColor: c.ownColor, balloons: c.balloons, prize: c.prize };
   if (g === 'bingo') return { pattern: c.pattern, boardsPerPlayer: c.boardsPerPlayer, gritoMs: c.gritoMs, showTop5: c.showTop5, trunca: c.trunca };
   return { rule: c.rule, boardsPerPlayer: c.boardsPerPlayer, gritoMs: c.gritoMs, showTop5: c.showTop5, trunca: c.trunca };
 };

@@ -50,6 +50,7 @@ export function renderHome(app, api, prefillCode, openCreate, game = 'loteria', 
             <select id="pattern" class="input"><option value="line">${L('Línea: fila, columna o diagonal', 'Line: row, column or diagonal')}</option><option value="full">${L('Cartón lleno', 'Full card')}</option></select></label>` : G === 'globos' ? `<label class="field">${L('Si te sale tu propio color…', 'If you get your own color…')}
             <select id="own-color" class="input"><option value="pop">${L('¡Ups! Revientas uno de tus globos', 'Oops! You pop one of your own')}</option><option value="safe">${L('Te salvas y pasa el turno', "You're safe and the turn passes")}</option></select></label>
           <label class="field">${L('Globos por jugador (3 a 10)', 'Balloons per player (3 to 10)')}<input id="balloons" class="input" type="number" min="3" max="10" value="8" inputmode="numeric"></label>
+          <label class="field">${L('Premio (opcional): se ve al final del camino de globos', 'Prize (optional): shown at the end of the balloon path')}<input id="prize" class="input" maxlength="40" placeholder="${L('Ej. Una pizza 🍕', 'E.g. A pizza 🍕')}" autocomplete="off"></label>
           <label class="field">${L('Música de fondo (opcional): link de Spotify o YouTube', 'Background music (optional): Spotify or YouTube link')}<input id="music" class="input" type="url" inputmode="url" placeholder="https://open.spotify.com/playlist/…" autocomplete="off"></label>
           <p id="music-note" class="hint">${musicHint()}</p>` : `<label class="field">${L('Reglas', 'Rules')}
             <select id="rule" class="input"><option value="cantina">${L('De cantina: si no la marcas a tiempo, se pierde', "Cantina: if you don't mark it in time, it's lost")}</option><option value="familiar">${L('Familiares: queda bloqueada un turno y luego se puede marcar', 'Family: locked for one turn, then you can mark it')}</option></select></label>`}
@@ -130,6 +131,7 @@ export function renderHome(app, api, prefillCode, openCreate, game = 'loteria', 
     const config = G === 'globos' ? {
       game: 'globos', ownColor: q('#own-color').value === 'safe' ? 'safe' : 'pop',
       balloons: clamp(q('#balloons').value, 3, 10, 8), boardsPerPlayer: 1,
+      ...(q('#prize').value.trim() ? { prize: q('#prize').value.trim().slice(0, 40) } : {}),
     } : {
       ...(G === 'bingo' ? { game: 'bingo', pattern: q('#pattern').value === 'full' ? 'full' : 'line', rule: 'familiar' } : { rule: q('#rule').value === 'familiar' ? 'familiar' : 'cantina' }),
       boardsPerPlayer: clamp(q('#boards-per').value, 1, 5, 1),

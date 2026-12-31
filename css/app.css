@@ -411,3 +411,56 @@ html[data-tv] .gp-balloons .balloon{width:40px}
 .next-opt{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--r);border:1px solid var(--outline-variant);background:var(--surface-low)}
 .next-opt.current{border:2px solid var(--secondary);background:var(--surface-lowest)}
 .next-opt strong{font:700 18px/24px var(--display)}
+
+/* ===== Globos v2: tablero de botellas, turnos a un lado, pantalla de reventar, camino al premio ===== */
+.g-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:900px){.g-layout{grid-template-columns:240px minmax(0,1fr);align-items:start}}
+.g-turns{background:var(--surface-lowest);border:1px solid var(--outline-variant);border-radius:var(--r);padding:10px 12px}
+.g-turns h3{margin:0 0 6px;font-size:15px}
+.g-turns ol{list-style:none;margin:0;padding:0;display:flex;gap:6px;overflow-x:auto}
+@media (min-width:900px){.g-turns ol{flex-direction:column;overflow:visible}}
+.g-turns li{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;border:2px solid transparent;white-space:nowrap;flex:none}
+.g-turns li .avatar{width:24px;height:24px;font-size:11px;box-shadow:0 0 0 2px var(--c)}
+.g-turns li .name{font-size:13px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:900px){.g-turns li .name{flex:1;max-width:none}}
+.g-turns li .gn{font-weight:700;color:var(--c);display:inline-flex;align-items:center;gap:3px}
+.g-turns li .dot{width:8px;height:10px;border-radius:50% 50% 45% 45%;background:var(--c)}
+.g-turns li.now{border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.g-turns li.out{opacity:.45;text-decoration:line-through}
+.bottle-board{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:4px;width:100%;max-width:560px}
+.bottle-board .bottle{padding:2px;aspect-ratio:1/1.6}
+.bottle-board .bottle .bottle-svg{width:100%;height:100%;max-height:none}
+.bottle.opened{opacity:.35;filter:saturate(.6)}
+.bottle-board .bottle:not([disabled]){cursor:pointer}
+.bottle-board .bottle:not([disabled]):hover{transform:translateY(-3px)}
+.g-count{margin:0}
+.pop-screen{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--c) 30%,rgba(0,0,0,.55));animation:fadein .2s ease-out}
+@keyframes fadein{from{opacity:0}}
+.pop-card{background:var(--surface-lowest);color:var(--on-surface);border-radius:20px;padding:24px;max-width:420px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;border-top:8px solid var(--c);box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.pop-card h2{margin:0;font-size:24px;line-height:30px}
+.pop-big{border:0;background:transparent;padding:0;width:min(46vw,200px)}
+.pop-big .balloon{width:100%;animation:wiggle .6s ease-in-out infinite alternate}
+.pop-big.idle .balloon{animation-duration:1.2s}
+button.pop-big{cursor:pointer}
+.pop-big.popping .balloon{animation:burst .35s ease-out}
+.pop-screen.flash{pointer-events:none}
+.pop-screen.flash .pop-big .balloon{animation:burst .4s ease-out}
+.pop-screen.flash h2{font-size:40px;line-height:44px;color:var(--c)}
+.g-path{display:flex;flex-direction:column;gap:12px;background:var(--surface-lowest);border:1px solid var(--outline-variant);border-radius:var(--r);padding:16px}
+.lanes{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;align-items:end}
+.lane{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px;border-radius:var(--r);border:2px solid transparent}
+.lane.now{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent)}
+.lane.out{opacity:.4}
+.lane-head{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:600;text-align:center}
+.lane-head .avatar{box-shadow:0 0 0 3px var(--c)}
+.lane-balloons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 2px;width:100%;max-width:110px;direction:rtl}
+.lane-balloons span{width:100%;margin-top:-18%;direction:ltr}
+.lane-balloons span .balloon{width:100%;display:block}
+.lane-balloons span.gone{opacity:.35}
+.prize{text-align:center;font:700 24px/32px var(--display);padding:14px;border-radius:var(--r);background:var(--secondary-container,#ffe082);color:var(--on-secondary-container,#3a2a00)}
+html[data-tv] .prize{font-size:34px;line-height:44px}
+html[data-tv] .lane-balloons{max-width:130px}
+#globos-game.host .bottle-board{max-width:none;gap:2px}
+#globos-game.host .bottle-board .bottle{aspect-ratio:1/1.9;max-height:86px}
+#globos-game.host .g-stage{padding:12px 16px;gap:8px}
+@media (prefers-reduced-motion:reduce){.pop-big .balloon{animation:none}}

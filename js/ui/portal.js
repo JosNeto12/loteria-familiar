@@ -14,7 +14,7 @@ export function renderPortal(app) {
   const games = [
     { id: 'loteria', title: L('Lotería', 'Lotería'), desc: L('Las 54 cartas de la familia, con verso y todo. Llena tu tablero y grita ¡Lotería!', "The family's 54 cards, verses and all. Fill your board and shout Lotería!"), art: `<img src="cards/t/01.webp" alt=""><img src="cards/t/04.webp" alt=""><img src="cards/t/09.webp" alt="">`, cls: 'art-loteria' },
     { id: 'bingo', title: 'Bingo', desc: L('El clásico de 75 bolas: cartón de 5×5 con centro libre. Gana con línea o con cartón lleno.', 'The 75-ball classic: 5×5 card with a free center. Win with a line or a full card.'), art: bingoArt(), cls: '' },
-    { id: 'globos', title: L('Globos', 'Balloons'), desc: L('Escoge tu color y cuida tus globos. Agita una botella: el color que salga… ¡pierde un globo!', 'Pick your color and guard your balloons. Shake a bottle: whatever color comes out… loses a balloon!'), art: globosArt(), cls: '' },
+    { id: 'globos', title: L('Globos', 'Balloons'), desc: L('Cada quien cuida sus globos. Hay una botella por globo: abre una y revienta el globo que traiga. El último con globos se lleva el premio.', 'Everyone guards their balloons. There is one bottle per balloon: open one and pop the balloon inside. The last one with balloons wins the prize.'), art: globosArt(), cls: '' },
   ];
   app.className = '';
   app.innerHTML = `${brandHeaderHTML('navidad', 'portal')}

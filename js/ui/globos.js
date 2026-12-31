@@ -7,16 +7,23 @@ import { L } from './i18n.js';
 import { hostMusicHTML, playerMusicHTML, preserveMusic } from './music.js';
 import { isTV, isOkKey, qrSVG, joinLink } from './tv.js';
 import { secureInt } from '../logic/rng.js';
-import { COLORS, colorByN, BOTTLES, startState, shake, pop, skip, standings } from '../logic/globos.js';
+import { COLORS, colorByN, bottleCols, canOpen, startState, shake, pop, skip, standings } from '../logic/globos.js';
 import { ownedBoards, allPlayers } from './state.js';
 import { nextGameHTML, bindNextGame, watchGame } from './nextgame.js';
 
 const fast = () => isFake() && new URLSearchParams(location.search).has('fast');
-const SHAKE_MS = () => (fast() ? 50 : 1400);      // lo que dura la agitada en el teléfono
+const SHAKE_MS = () => (fast() ? 50 : 2000);      // la botella se agita 2 s antes de abrirse
+const SAFE_MS = () => (fast() ? 300 : 2500);      // cuánto se ve "te salvaste" antes de pasar el turno
+const FLASH_MS = () => (fast() ? 300 : 1600);     // el "¡PUM!" que se ve después de reventar
 const AUTO_POP_MS = () => (fast() ? 4000 : 25000); // si nadie revienta, el anfitrión revienta uno solo
 const cname = c => (c ? L(c.es, c.en) : '');
 const colorOf = (room, uid) => colorByN(ownedBoards(room, uid)[0]);
-const stateOf = room => (room.current ? { out: [], ...room.current, order: Object.values(room.current.order || {}), out: Object.values(room.current.out || {}) } : null);
+// Firebase guarda los arreglos como objetos (y quita los vacíos): aquí se normalizan.
+const stateOf = room => {
+  const c = room.current; if (!c) return null;
+  const opened = {}; for (const [k, v] of Object.entries(c.opened || {})) if (v) opened[k] = true;
+  return { ...c, order: Object.values(c.order || {}), out: Object.values(c.out || {}), bottles: Object.values(c.bottles || {}), opened };
+};
 
 // ---------- Dibujos ----------
 export function balloonSVG(hex, popped = false) {
@@ -45,7 +52,7 @@ function popSound() {
 // ---------- Pantalla ----------
 export function renderGlobos(app, api, code, asHost) {
   const uid = api.uid;
-  let room = null, shaking = false, pickedBottle = null, lastBalloons = null, lastSeqSeen = null, autoPopTimer = null, musicOpen = false;
+  let room = null, shaking = false, pickedBottle = null, lastBalloons = null, lastSeqSeen = null, autoPopTimer = null, musicOpen = false, flashUntil = 0, flashTimer = null;
   const done = new Set();
   const wake = keepAwake();
   const onKey = e => {
@@ -55,12 +62,7 @@ export function renderGlobos(app, api, code, asHost) {
     if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
   };
   window.addEventListener('keydown', onKey);
-  let motionOn = false, lastMotion = 0;
-  const onMotion = e => {
-    const a = e.accelerationIncludingGravity || e.acceleration; if (!a) return;
-    const m = Math.sqrt((a.x || 0) ** 2 + (a.y || 0) ** 2 + (a.z || 0) ** 2);
-    if (m > 24 && Date.now() - lastMotion > 1500 && pickedBottle != null && !shaking) { lastMotion = Date.now(); doShake(); }
-  };
+
 
   function render() {
     if (!room) { app.className = ''; app.innerHTML = `<div class="panel stack"><h2>${L('La sala ya no existe', 'This room no longer exists')}</h2><a class="btn btn-blue" href="#/">${L('Volver al inicio', 'Back to start')}</a></div>`; return; }
@@ -140,7 +142,7 @@ export function renderGlobos(app, api, code, asHost) {
       if (done.has(key)) continue; done.add(key);
       try {
         if (u === s.who && c.seq === s.seq) {
-          if (s.step === 'pick' && Number.isInteger(c.bottle)) { await api.setGlobosState(code, shake(s, c.bottle, secureInt)); }
+          if (s.step === 'pick' && canOpen(s, c.bottle)) { await api.setGlobosState(code, shake(s, c.bottle)); }
           else if (s.step === 'pop' && c.pop) { await applyPop(s); }
         }
       } finally { api.dismissClaim(code, u).catch(() => {}); }
@@ -148,7 +150,12 @@ export function renderGlobos(app, api, code, asHost) {
     // Si quien tiene el turno ya no está en la sala, se le salta.
     if (s.step === 'pick' && !room.players?.[s.who]) await api.setGlobosState(code, skip(s));
     clearTimeout(autoPopTimer);
-    if (s.step === 'pop') { const seqNow = s.seq; autoPopTimer = setTimeout(() => { const t = stateOf(room); if (room?.status === 'playing' && t?.step === 'pop' && t.seq === seqNow) applyPop(t); }, AUTO_POP_MS()); }
+    if (s.step === 'pop') {
+      // Si salió su propio globo y la regla es salvarse, no hay nada que reventar: se pasa el turno tras verlo.
+      const safeSelf = s.target === s.who && room.config.ownColor === 'safe';
+      const seqNow = s.seq;
+      autoPopTimer = setTimeout(() => { const t = stateOf(room); if (room?.status === 'playing' && t?.step === 'pop' && t.seq === seqNow) applyPop(t); }, safeSelf ? SAFE_MS() : AUTO_POP_MS());
+    }
   }
   async function applyPop(s) {
     const t = pop(s, room.config.ownColor);
@@ -164,59 +171,81 @@ export function renderGlobos(app, api, code, asHost) {
     const s = stateOf(room); if (!s) { app.innerHTML = `<p class="hint">${L('Preparando…', 'Getting ready…')}</p>`; return; }
     app.className = 'wide';
     const myTurn = !asHost && s.who === uid;
-    const whoP = room.players?.[s.who] || { name: '¿?' }; const whoC = colorOf(room, s.who);
-    const tgtP = s.target ? room.players?.[s.target] : null; const tgtC = s.target ? colorOf(room, s.target) : null;
-    if (lastSeqSeen !== s.seq) { lastSeqSeen = s.seq; pickedBottle = null; shaking = false; }
-    // Sonido y animación cuando a alguien le revientan un globo.
+    const P = u => room.players?.[u] || { name: '¿?' };
+    const C = u => colorOf(room, u) || COLORS[9];
+    if (lastSeqSeen !== s.seq) { if (lastSeqSeen != null && s.last && !s.last.skipped) flashUntil = Date.now() + FLASH_MS(); lastSeqSeen = s.seq; pickedBottle = null; shaking = false; }
     const popsNow = lastBalloons ? Object.keys(s.balloons).filter(u => s.balloons[u] < (lastBalloons[u] ?? 0)) : [];
     lastBalloons = { ...s.balloons };
     if (popsNow.length) popSound();
-
-    let banner;
-    if (s.step === 'pick') banner = myTurn ? L('¡Te toca! Escoge una botella y agítala', "Your turn! Pick a bottle and shake it") : L(`Le toca a ${whoP.name}: está escogiendo botella…`, `${whoP.name}'s turn: picking a bottle…`);
-    else banner = s.target === s.who
-      ? (room.config.ownColor === 'safe' ? L(`¡Salió su propio color! ${whoP.name} se salva`, `${whoP.name} got their own color and is safe!`) : L(`¡Ups! Salió el ${cname(tgtC)}: ${whoP.name} tiene que reventar uno suyo`, `Oops! ${cname(tgtC)}: ${whoP.name} has to pop one of their own`))
-      : myTurn ? L(`¡Salió el ${cname(tgtC)}! Revienta un globo de ${tgtP?.name}`, `${cname(tgtC)}! Pop one of ${tgtP?.name}'s balloons`) : L(`¡Salió el ${cname(tgtC)}! ${whoP.name} va a reventar un globo de ${tgtP?.name}`, `${cname(tgtC)}! ${whoP.name} will pop one of ${tgtP?.name}'s balloons`);
-    const lastMsg = lastText(s);
-
-    const bottles = Array.from({ length: BOTTLES }, (_, i) => {
-      const chosen = s.step === 'pop' ? s.bottle === i : pickedBottle === i;
-      const liquid = s.step === 'pop' && s.bottle === i ? tgtC?.hex : undefined;
-      return `<button class="bottle${chosen ? ' chosen' : ''}${chosen && (shaking) ? ' shaking' : ''}${s.step === 'pop' && s.bottle === i ? ' revealed' : ''}" data-b="${i}" ${myTurn && s.step === 'pick' && !shaking ? '' : 'disabled'} aria-label="${L('Botella', 'Bottle')} ${i + 1}">${bottleSVG(liquid)}</button>`;
-    }).join('');
     const canPop = myTurn && s.step === 'pop' && !(s.target === s.who && room.config.ownColor === 'safe');
-    const players = s.order.map(u => {
-      const p = room.players?.[u] || { name: '¿?' }; const c = colorOf(room, u) || COLORS[9]; const n = s.balloons[u] || 0; const outP = n === 0;
-      const isTarget = s.step === 'pop' && u === s.target;
-      const balloons = Array.from({ length: s.total || room.config.balloons }, (_, i) => {
-        const alive = i < n; const justPopped = !alive && i === n && popsNow.includes(u);
-        return alive && canPop && isTarget ? `<button class="bl-btn" data-u="${esc(u)}" aria-label="${L('Reventar globo de', 'Pop balloon of')} ${esc(p.name)}">${balloonSVG(c.hex)}</button>`
-          : `<span class="bl-slot${justPopped ? ' just-popped' : ''}">${balloonSVG(c.hex, !alive)}</span>`;
-      }).join('');
-      return `<div class="gp${u === s.who ? ' turn' : ''}${isTarget ? ' target' : ''}${outP ? ' out' : ''}" style="--c:${c.hex}" data-uid="${esc(u)}">
-        <div class="gp-head">${avatar(p)}<span class="name">${esc(p.name)}${u === uid ? ` ${L('(Tú)', '(You)')}` : ''}</span><span class="mono gp-n">${n}</span></div>
-        <div class="gp-balloons">${balloons}</div>${outP ? `<span class="gp-out">${L('Sin globos', 'Out')}</span>` : ''}</div>`;
-    }).join('');
+    const meOut = !asHost && room.players?.[uid] && s.order.includes(uid) && !(s.balloons[uid] > 0);
+
+    // Orden de turnos (a un lado): sorteado en cada partida.
+    const turnList = `<aside class="g-turns" aria-label="${L('Orden de turnos', 'Turn order')}"><h3>${L('Turnos', 'Turns')}</h3><ol>${s.order.map(u => {
+      const n = s.balloons[u] || 0;
+      return `<li class="${u === s.who ? 'now' : ''}${n ? '' : ' out'}" style="--c:${C(u).hex}">${avatar(P(u))}<span class="name">${esc(P(u).name)}${u === uid ? ` ${L('(Tú)', '(You)')}` : ''}</span><span class="mono gn">${n}<span class="dot"></span></span></li>`;
+    }).join('')}</ol></aside>`;
+
+    // Tablero de botellas: una por globo, ya asignadas.
+    // En el teléfono: tablero casi cuadrado. En la pantalla del anfitrión: filas largas al fondo, como en la mesa.
+    const cols = asHost ? Math.min(s.bottles.length, Math.max(8, Math.ceil(s.bottles.length / 2))) : bottleCols(s.bottles.length);
+    const bottles = `<div class="bottle-board" style="--cols:${cols}">${s.bottles.map((owner, i) => {
+      const opened = !!s.opened[i]; const live = s.step === 'pop' && s.bottle === i;
+      const chosen = pickedBottle === i;
+      const liquid = opened || live ? C(owner).hex : undefined;
+      return `<button class="bottle${opened ? ' opened' : ''}${chosen ? ' chosen' : ''}${chosen && shaking ? ' shaking' : ''}${live ? ' revealed' : ''}" data-b="${i}" ${myTurn && s.step === 'pick' && !shaking && !opened ? '' : 'disabled'} aria-label="${L('Botella', 'Bottle')} ${i + 1}${opened ? L(' (abierta)', ' (opened)') : ''}">${bottleSVG(liquid)}</button>`;
+    }).join('')}</div>`;
+
+    const whoN = P(s.who).name;
+    let banner;
+    if (meOut) banner = L('Te quedaste sin globos: mira cómo termina la partida', "You're out of balloons: watch how the game ends");
+    else if (s.step === 'pick') banner = myTurn ? (shaking ? L('Agitando la botella…', 'Shaking the bottle…') : L('¡Te toca! Escoge una botella', 'Your turn! Pick a bottle')) : L(`Le toca a ${whoN}: está escogiendo botella…`, `${whoN}'s turn: picking a bottle…`);
+    else banner = L(`¡Botella abierta! Trae un globo de ${P(s.target).name}`, `Bottle opened! It holds one of ${P(s.target).name}'s balloons`);
+
+    // Camino al premio (pantalla del anfitrión): un carril de globos por jugador que llega al premio.
+    const lanes = `<section class="g-path" aria-label="${L('Camino al premio', 'Path to the prize')}"><div class="lanes" style="--n:${s.order.length}">${s.order.map(u => {
+      const n = s.balloons[u] || 0;
+      return `<div class="lane${u === s.who ? ' now' : ''}${n ? '' : ' out'}" style="--c:${C(u).hex}"><div class="lane-head">${avatar(P(u))}<span class="name">${esc(P(u).name)}</span></div>
+        <div class="lane-balloons">${Array.from({ length: s.total }, (_, i) => `<span class="${i < n ? '' : 'gone'}${i === n && popsNow.includes(u) ? ' just-popped' : ''}">${balloonSVG(C(u).hex, i >= n)}</span>`).join('')}</div></div>`;
+    }).join('')}</div><div class="prize">🏆 ${esc(room.config.prize || L('El premio', 'The prize'))}</div></section>`;
+
+    // Pantalla de reventar (y el "¡PUM!" después).
+    let overlay = '';
+    if (s.step === 'pop') {
+      const t = s.target, tc = C(t);
+      const self = t === s.who; const safe = self && room.config.ownColor === 'safe';
+      const title = self ? (safe ? L(`¡Era su propio globo! ${whoN} se salva`, `It was their own balloon! ${whoN} is safe`) : L(`¡Ups! Era un globo de ${whoN}`, `Oops! It was ${whoN}'s own balloon`)) : L(`¡Salió un globo de ${P(t).name}!`, `It's one of ${P(t).name}'s balloons!`);
+      overlay = `<div class="pop-screen" style="--c:${tc.hex}" role="dialog" aria-label="${L('Reventar globo', 'Pop the balloon')}"><div class="pop-card">
+        <span class="eyebrow">${esc(cname(tc))}</span><h2>${esc(title)}</h2>
+        ${canPop ? `<button id="pop-big" class="pop-big" aria-label="${L('Reventar el globo', 'Pop the balloon')}">${balloonSVG(tc.hex)}</button><p class="hint">${L('¡Tócalo para reventarlo!', 'Tap it to pop it!')}</p>`
+          : `<div class="pop-big idle">${balloonSVG(tc.hex)}</div><p class="hint">${safe ? L('Pasa al siguiente turno…', 'Moving to the next turn…') : L(`${whoN} lo va a reventar…`, `${whoN} is about to pop it…`)}</p>`}
+      </div></div>`;
+    } else if (Date.now() < flashUntil && s.last && !s.last.skipped) {
+      const l = s.last; const tc = C(l.target);
+      overlay = `<div class="pop-screen flash" style="--c:${tc.hex}" aria-live="polite"><div class="pop-card"><div class="pop-big">${balloonSVG(tc.hex, !l.saved)}</div><h2>${l.saved ? L('¡A salvo!', 'Safe!') : '¡PUM!'}</h2><p>${esc(lastText(s))}</p></div></div>`;
+      clearTimeout(flashTimer); flashTimer = setTimeout(() => { if (room?.status === 'playing') renderGame(); }, Math.max(50, flashUntil - Date.now()));
+    }
+
     preserveMusic(app, () => {
-      app.innerHTML = `<div id="globos-game" class="stack">
+      app.innerHTML = `<div id="globos-game" class="stack${asHost ? ' host' : ''}">
         ${headerHTML(code, asHost ? `${L('Anfitrión', 'Host')} · ${sub()}` : sub())}
-        <section class="panel stack g-stage" style="--c:${(s.step === 'pop' ? tgtC : whoC)?.hex || 'var(--primary)'}">
-          <p id="g-banner" class="g-banner">${esc(banner)}</p>
-          <div class="bottles${myTurn && s.step === 'pick' ? ' mine' : ''}">${bottles}</div>
-          ${myTurn && s.step === 'pick' ? `<button id="shake" class="btn btn-orange btn-big" ${pickedBottle == null || shaking ? 'disabled' : ''}>${shaking ? L('Agitando…', 'Shaking…') : pickedBottle == null ? L('Toca una botella', 'Tap a bottle') : L('¡Agítala! (o sacude el teléfono)', 'Shake it! (or shake your phone)')}</button>` : ''}
-          ${canPop && s.target === s.who ? `<p class="hint" style="text-align:center">${L('Toca uno de tus globos para reventarlo.', 'Tap one of your balloons to pop it.')}</p>` : ''}
-          ${lastMsg ? `<p class="hint g-last">${esc(lastMsg)}</p>` : ''}
-        </section>
-        <div class="g-players">${players}</div>
-        ${asHost ? `<button id="skip" class="btn btn-soft" type="button">${L('Saltar turno', 'Skip turn')} (${esc(whoP.name)})</button>${hostMusicHTML(room.config.music)}` : `<div id="player-music">${playerMusicHTML(room.config.music, musicOpen)}</div>`}
-      </div>`;
+        <div class="g-layout">${turnList}
+          <div class="stack g-main">
+            <section class="panel stack g-stage" style="--c:${C(s.step === 'pop' ? s.target : s.who).hex}">
+              <p id="g-banner" class="g-banner">${esc(banner)}</p>
+              ${bottles}
+              <p class="hint g-count">${L(`${s.bottles.length - Object.keys(s.opened).length} botellas sin abrir`, `${s.bottles.length - Object.keys(s.opened).length} bottles left`)}</p>
+            </section>
+            ${asHost ? lanes : ''}
+          </div></div>
+        ${asHost ? `<button id="skip" class="btn btn-soft" type="button">${L('Saltar turno', 'Skip turn')} (${esc(whoN)})</button>${hostMusicHTML(room.config.music)}` : `<div id="player-music">${playerMusicHTML(room.config.music, musicOpen)}</div>`}
+      </div>${overlay}`;
     });
-    app.querySelectorAll('.bottle:not([disabled])').forEach(b => b.addEventListener('click', () => { pickedBottle = Number(b.dataset.b); enableMotion(); renderGame(); }));
-    app.querySelector('#shake')?.addEventListener('click', doShake);
-    app.querySelectorAll('.bl-btn').forEach(b => b.addEventListener('click', async () => {
-      b.disabled = true; b.classList.add('popping');
-      try { await api.globosAction(code, { pop: 1, seq: s.seq }); } catch { toast(L('No se pudo reventar. Intenta de nuevo.', "Couldn't pop it. Try again.")); }
-    }));
+    app.querySelectorAll('.bottle:not([disabled])').forEach(b => b.addEventListener('click', () => doShake(Number(b.dataset.b))));
+    app.querySelector('#pop-big')?.addEventListener('click', async e => {
+      const btn = e.currentTarget; btn.disabled = true; btn.classList.add('popping');
+      try { await api.globosAction(code, { pop: 1, seq: s.seq }); } catch { btn.disabled = false; toast(L('No se pudo reventar. Intenta de nuevo.', "Couldn't pop it. Try again.")); }
+    });
     app.querySelector('#skip')?.addEventListener('click', async e => { e.currentTarget.disabled = true; const t = stateOf(room); if (t) await api.setGlobosState(code, skip(t)); });
     app.querySelector('#player-music')?.addEventListener('click', e => { if (!e.target.closest('#music-toggle')) return; musicOpen = !musicOpen; app.querySelector('#player-music').innerHTML = playerMusicHTML(room.config.music, musicOpen); });
   }
@@ -224,22 +253,18 @@ export function renderGlobos(app, api, code, asHost) {
     const l = s.last; if (!l) return '';
     const w = room.players?.[l.who]?.name || '¿?', t = room.players?.[l.target]?.name || '¿?';
     if (l.skipped) return L(`Se saltó el turno de ${w}.`, `${w}'s turn was skipped.`);
-    if (l.saved) return L(`${w} sacó su propio color y se salvó.`, `${w} got their own color and was safe.`);
+    if (l.saved) return L(`${w} sacó su propio globo y se salvó.`, `${w} got their own balloon and was safe.`);
     if (l.who === l.target) return L(`${w} se reventó un globo propio.`, `${w} popped one of their own balloons.`);
     return L(`${w} le reventó un globo a ${t}.`, `${w} popped one of ${t}'s balloons.`);
   }
-  async function enableMotion() {
-    if (motionOn || typeof DeviceMotionEvent === 'undefined') return;
-    try { if (typeof DeviceMotionEvent.requestPermission === 'function' && (await DeviceMotionEvent.requestPermission()) !== 'granted') return; } catch { return; }
-    window.addEventListener('devicemotion', onMotion); motionOn = true;
-  }
-  function doShake() {
-    const s = stateOf(room); if (shaking || pickedBottle == null || s?.who !== uid || s.step !== 'pick') return;
-    shaking = true; renderGame();
-    const bottle = pickedBottle, seqNow = s.seq;
+  /** Tocar una botella: se agita 2 segundos y luego se abre. */
+  function doShake(bottle) {
+    const s = stateOf(room); if (shaking || s?.who !== uid || s.step !== 'pick' || !canOpen(s, bottle)) return;
+    pickedBottle = bottle; shaking = true; renderGame();
+    const seqNow = s.seq;
     setTimeout(async () => {
       try { await api.globosAction(code, { bottle, seq: seqNow }); }
-      catch { shaking = false; toast(L('No se pudo enviar. Intenta de nuevo.', "Couldn't send it. Try again.")); renderGame(); }
+      catch { shaking = false; pickedBottle = null; toast(L('No se pudo abrir la botella. Intenta de nuevo.', "Couldn't open the bottle. Try again.")); renderGame(); }
     }, SHAKE_MS());
   }
 
@@ -264,5 +289,5 @@ export function renderGlobos(app, api, code, asHost) {
   const changed = watchGame();
   const off = api.watchRoom(code, r => { if (changed(r)) return; room = r; render(); if (asHost && r) referee(); });
   if (isFake()) window.__globos = { state: () => stateOf(room) };
-  return () => { off(); wake(); clearTimeout(autoPopTimer); window.removeEventListener('keydown', onKey); window.removeEventListener('devicemotion', onMotion); delete window.__globos; };
+  return () => { off(); wake(); clearTimeout(autoPopTimer); clearTimeout(flashTimer); window.removeEventListener('keydown', onKey); delete window.__globos; };
 }
