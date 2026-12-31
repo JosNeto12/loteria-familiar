@@ -1,0 +1,85 @@
+// Movimientos de show (con Motion). Si Motion no carga o la persona pidió "reducir movimiento",
+// todo sigue funcionando igual, solo que sin estas animaciones.
+let M = null;
+const ready = import('../vendor/motion.js').then(m => { M = m; return m; }).catch(() => null);
+export const fxReady = ready;
+const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+const on = () => !!M && !reduced();
+const count = () => { globalThis.__fxRuns = (globalThis.__fxRuns || 0) + 1; };
+
+/** 1. Carta cantada: se voltea con resorte y "azota" en la mesa. Devuelve true si animó. */
+export function slamFlip(flip, slot) {
+  if (!on() || !flip?.isConnected) return false;
+  count();
+  flip.style.transition = 'none';
+  M.animate(flip, { rotateY: [0, 180] }, { type: M.spring, stiffness: 210, damping: 17, mass: 0.9 });
+  M.animate(slot, { scale: [1.18, 0.94, 1.03, 1], y: [-26, 4, 0, 0] }, { duration: 0.55, ease: 'easeOut' });
+  return true;
+}
+
+/** 3. Botella: se agita cada vez más rápido durante `ms` y al final da un brinquito. */
+export function shakeBottle(el, ms = 2000, from = 0) {
+  if (!on() || !el?.isConnected) return;
+  count();
+  const left = Math.max(0.1, (ms - from) / 1000);
+  // Fotogramas cada vez más juntos = cada vez más rápido.
+  const n = 14, times = [], rot = [], y = [];
+  for (let i = 0; i <= n; i++) { const t = 1 - Math.pow(1 - i / n, 1.8); times.push(t); rot.push(i === n ? 0 : (i % 2 ? 1 : -1) * (8 + i * 1.6)); y.push(i === n ? 0 : -4 - i * 0.6); }
+  M.animate(el, { rotate: rot, y }, { duration: left, times, ease: 'easeInOut' });
+}
+
+/** Aparición de la pantalla de reventar (resorte). */
+export function popIn(card) {
+  if (!on() || !card?.isConnected) return;
+  count();
+  M.animate(card, { scale: [0.6, 1], opacity: [0, 1] }, { type: M.spring, stiffness: 320, damping: 20 });
+}
+
+/** 4. Reventar: el globo se infla y explota en pedacitos de su color. */
+export function inflatePop(balloon, color) {
+  if (!on() || !balloon?.isConnected) return;
+  count();
+  M.animate(balloon, { scale: [1, 1.35, 0], opacity: [1, 1, 0] }, { duration: 0.35, times: [0, 0.75, 1], ease: 'easeIn' });
+  setTimeout(() => burst(balloon, color), 260);
+}
+
+/** Pedacitos que salen volando desde el centro de `el`. */
+export function burst(el, color, pieces = 16) {
+  if (!on() || !el?.isConnected) return;
+  count();
+  const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  for (let i = 0; i < pieces; i++) {
+    const d = document.createElement('i'); d.className = 'fx-bit'; d.style.cssText = `left:${cx}px;top:${cy}px;background:${color}`;
+    document.body.appendChild(d);
+    const a = (i / pieces) * Math.PI * 2 + Math.random() * 0.4, dist = 60 + Math.random() * 90;
+    M.animate(d, { x: [0, Math.cos(a) * dist], y: [0, Math.sin(a) * dist + 40], rotate: [0, Math.random() * 540 - 270], opacity: [1, 1, 0], scale: [1, 0.6] }, { duration: 0.75 + Math.random() * 0.3, ease: 'easeOut' })
+      .then(() => d.remove(), () => d.remove());
+  }
+}
+
+/** 5. Ganador: confeti, el podio sube por escalones (3.º, 2.º y 1.º) y los avatares caen con rebote. */
+export function celebrate(root) {
+  if (!on() || !root?.isConnected) return;
+  count();
+  const places = [3, 2, 1].map(n => root.querySelector(`#podium .place[data-place="${n}"]`)).filter(Boolean);
+  places.forEach((p, i) => {
+    const step = p.querySelector('.step'); const av = p.querySelector('.avatar');
+    if (step) M.animate(step, { scaleY: [0, 1] }, { delay: 0.15 + i * 0.45, type: M.spring, stiffness: 180, damping: 14 });
+    if (step) step.style.transformOrigin = 'bottom';
+    if (av) M.animate(av, { y: [-120, 0], opacity: [0, 1] }, { delay: 0.35 + i * 0.45, type: M.spring, stiffness: 260, damping: 12 });
+  });
+  const cs = getComputedStyle(document.documentElement);
+  const colors = ['--primary', '--secondary', '--gold', '--tertiary'].map(v => cs.getPropertyValue(v).trim()).filter(Boolean).concat(['#E53935', '#FDD835', '#1E88E5', '#43A047']);
+  const W = innerWidth, H = innerHeight;
+  for (let i = 0; i < 70; i++) {
+    const d = document.createElement('i'); d.className = 'fx-confetti';
+    d.style.cssText = `left:${Math.random() * W}px;top:-20px;background:${colors[i % colors.length]};width:${6 + Math.random() * 6}px;height:${10 + Math.random() * 8}px`;
+    document.body.appendChild(d);
+    M.animate(d, { y: [0, H + 40], x: [0, (Math.random() - 0.5) * 160], rotate: [0, Math.random() * 720 - 360] }, { duration: 2.2 + Math.random() * 1.6, delay: Math.random() * 0.9 + 0.8, ease: 'easeIn' })
+      .then(() => d.remove(), () => d.remove());
+  }
+}
+
+let lastWin = null;
+/** Celebra una sola vez por partida (la pantalla se vuelve a dibujar con cada cambio de la sala). */
+export function celebrateOnce(root, key) { if (lastWin === key) return; lastWin = key; celebrate(root); }

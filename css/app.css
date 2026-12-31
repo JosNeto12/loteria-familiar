@@ -464,3 +464,8 @@ html[data-tv] .lane-balloons{max-width:130px}
 #globos-game.host .bottle-board .bottle{aspect-ratio:1/1.9;max-height:86px}
 #globos-game.host .g-stage{padding:12px 16px;gap:8px}
 @media (prefers-reduced-motion:reduce){.pop-big .balloon{animation:none}}
+/* ===== Movimientos (Motion) ===== */
+.fx-bit,.fx-confetti{position:fixed;z-index:80;pointer-events:none;display:block}
+.fx-bit{width:10px;height:10px;border-radius:3px;margin:-5px 0 0 -5px}
+.fx-confetti{border-radius:2px}
+.bottle-board .bottle.chosen{background:transparent}

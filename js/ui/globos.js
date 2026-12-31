@@ -10,6 +10,7 @@ import { secureInt } from '../logic/rng.js';
 import { COLORS, colorByN, bottleCols, canOpen, startState, shake, pop, skip, standings } from '../logic/globos.js';
 import { ownedBoards, allPlayers } from './state.js';
 import { nextGameHTML, bindNextGame, watchGame } from './nextgame.js';
+import { shakeBottle, popIn, inflatePop, burst, celebrateOnce } from './fx.js';
 
 const fast = () => isFake() && new URLSearchParams(location.search).has('fast');
 const SHAKE_MS = () => (fast() ? 50 : 2000);      // la botella se agita 2 s antes de abrirse
@@ -52,7 +53,7 @@ function popSound() {
 // ---------- Pantalla ----------
 export function renderGlobos(app, api, code, asHost) {
   const uid = api.uid;
-  let room = null, shaking = false, pickedBottle = null, lastBalloons = null, lastSeqSeen = null, autoPopTimer = null, musicOpen = false, flashUntil = 0, flashTimer = null;
+  let room = null, shaking = false, pickedBottle = null, lastBalloons = null, lastSeqSeen = null, autoPopTimer = null, musicOpen = false, flashUntil = 0, flashTimer = null, shakeStart = 0, fxPopSeq = null, fxFlashSeq = null, fxWinRound = null;
   const done = new Set();
   const wake = keepAwake();
   const onKey = e => {
@@ -70,7 +71,7 @@ export function renderGlobos(app, api, code, asHost) {
     if (asHost && room.host !== uid) { app.innerHTML = `<div class="panel stack"><h2>${L('Esta sala tiene otro anfitrión', 'This room has another host')}</h2><a class="btn btn-blue" href="#/join/${esc(code)}">${L('Unirme', 'Join')}</a></div>`; return; }
     if (!asHost && !room.players?.[uid]) { location.hash = `#/join/${code}`; return; }
     if (room.status === 'lobby') { lastBalloons = null; pickedBottle = null; app.className = asHost && isTV() ? 'tv-lobby' : ''; preserveMusic(app, () => { app.innerHTML = asHost ? hostLobbyHTML() : playerLobbyHTML(); }); bindLobby(); return; }
-    if (room.status === 'ended') { app.className = ''; preserveMusic(app, () => { app.innerHTML = resultsHTML(); }); bindResults(); return; }
+    if (room.status === 'ended') { app.className = ''; preserveMusic(app, () => { app.innerHTML = resultsHTML(); }); bindResults(); celebrateOnce(app, `${code}:${room.round || 1}`); return; }
     renderGame();
   }
 
@@ -241,9 +242,14 @@ export function renderGlobos(app, api, code, asHost) {
         ${asHost ? `<button id="skip" class="btn btn-soft" type="button">${L('Saltar turno', 'Skip turn')} (${esc(whoN)})</button>${hostMusicHTML(room.config.music)}` : `<div id="player-music">${playerMusicHTML(room.config.music, musicOpen)}</div>`}
       </div>${overlay}`;
     });
+    // Movimientos: botella agitándose, pantalla de reventar y "¡PUM!" (también en los carriles del anfitrión).
+    if (shaking && pickedBottle != null) shakeBottle(app.querySelector(`.bottle[data-b="${pickedBottle}"]`), SHAKE_MS(), Date.now() - shakeStart);
+    if (s.step === 'pop' && fxPopSeq !== s.seq) { fxPopSeq = s.seq; popIn(app.querySelector('.pop-card')); }
+    if (overlay.includes('flash') && fxFlashSeq !== s.seq) { fxFlashSeq = s.seq; const big = app.querySelector('.pop-screen.flash .pop-big'); if (big && !s.last?.saved) burst(big, C(s.last.target).hex, 22); }
+    app.querySelectorAll('.lane-balloons .just-popped').forEach(el => burst(el, getComputedStyle(el.closest('.lane')).getPropertyValue('--c'), 10));
     app.querySelectorAll('.bottle:not([disabled])').forEach(b => b.addEventListener('click', () => doShake(Number(b.dataset.b))));
     app.querySelector('#pop-big')?.addEventListener('click', async e => {
-      const btn = e.currentTarget; btn.disabled = true; btn.classList.add('popping');
+      const btn = e.currentTarget; btn.disabled = true; btn.classList.add('popping'); inflatePop(btn.querySelector('.balloon'), C(s.target).hex);
       try { await api.globosAction(code, { pop: 1, seq: s.seq }); } catch { btn.disabled = false; toast(L('No se pudo reventar. Intenta de nuevo.', "Couldn't pop it. Try again.")); }
     });
     app.querySelector('#skip')?.addEventListener('click', async e => { e.currentTarget.disabled = true; const t = stateOf(room); if (t) await api.setGlobosState(code, skip(t)); });
@@ -260,7 +266,7 @@ export function renderGlobos(app, api, code, asHost) {
   /** Tocar una botella: se agita 2 segundos y luego se abre. */
   function doShake(bottle) {
     const s = stateOf(room); if (shaking || s?.who !== uid || s.step !== 'pick' || !canOpen(s, bottle)) return;
-    pickedBottle = bottle; shaking = true; renderGame();
+    pickedBottle = bottle; shaking = true; shakeStart = Date.now(); renderGame();
     const seqNow = s.seq;
     setTimeout(async () => {
       try { await api.globosAction(code, { bottle, seq: seqNow }); }

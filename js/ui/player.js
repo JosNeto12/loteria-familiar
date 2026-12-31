@@ -11,6 +11,7 @@ import { L, cardTrans, gritoFor } from './i18n.js';
 import { playerMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
 import { watchGame } from './nextgame.js';
+import { celebrateOnce } from './fx.js';
 
 const MSG = () => ({
   'tarde': L('Llegaste tarde: esa casilla se perdió.', 'Too late: that square is lost.'),
@@ -48,6 +49,7 @@ export function renderPlayer(app, api, code) {
     if (room.status === 'ended') {
       resetRound();
       app.innerHTML = resultsHTML(room) + `<p class="hint" style="text-align:center">${L('Espera: el anfitrión puede iniciar otra partida en esta misma sala.', 'Hold on: the host can start another game in this same room.')}</p><a class="btn btn-soft" href="#/">${L('Salir', 'Leave')}</a>`;
+      celebrateOnce(app, `${code}:${room.round || 1}`);
       return;
     }
     renderGame();

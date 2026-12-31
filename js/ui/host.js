@@ -11,6 +11,7 @@ import { hostMusicHTML, preserveMusic } from './music.js';
 import { resultsHTML } from './results.js';
 import { isTV, isOkKey } from './tv.js';
 import { nextGameHTML, bindNextGame, watchGame } from './nextgame.js';
+import { celebrateOnce } from './fx.js';
 
 // Tiempo mínimo para marcar después del volteo, antes de poder sacar la siguiente carta (2 s de pista + 3 s).
 const MIN_MARK_MS = isFake() && new URLSearchParams(location.search).has('fast') ? 0 : 5000;
@@ -53,6 +54,7 @@ export function renderHost(app, api, code) {
       });
       // "Salir" no borra esta sala: los jugadores siguen viendo el podio. Se limpia al crear la siguiente.
       bindNextGame(app, api, code, room, () => setNext(null));
+      celebrateOnce(app, `${code}:${room.round || 1}`);
       return;
     }
     renderGame();
