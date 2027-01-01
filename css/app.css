@@ -499,3 +499,30 @@ html[data-tv] .lane-balloons{max-width:130px}
 /* Brillo de cristal en los botones grandes (sin desenfoque: barato) */
 .btn-big{position:relative;overflow:hidden}
 .btn-big::after{content:"";position:absolute;inset:0 0 50% 0;background:linear-gradient(to bottom,rgba(255,255,255,.28),rgba(255,255,255,0));pointer-events:none;border-radius:inherit}
+/* ===== Reproductor fijo de música (no se mueve: así no se reinicia) ===== */
+.music-dock{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;width:min(340px,calc(100vw - 24px));display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.music-dock .md-body{width:100%;background:var(--surface-lowest);border:1px solid var(--outline-variant);border-radius:var(--r);padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.music-dock .md-body:empty{display:none}
+.music-dock .md-body .music-frame{width:100%;border:0;border-radius:8px;display:block}
+.music-dock .md-body .hint{margin:6px 0 0;font-size:12px}
+/* Oculto pero vivo: el iframe sigue sonando */
+.music-dock:not(.open) .md-body{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;padding:0;border:0}
+.music-dock .md-toggle{box-shadow:0 4px 14px rgba(0,0,0,.15)}
+/* Espacio al final de la pantalla para que el reproductor no tape botones */
+body.has-music #app{padding-bottom:76px}
+body.music-open #app{padding-bottom:310px}
+@media (min-width:1820px){body.music-open #app{padding-bottom:76px}}
+/* ===== Bingo: bombo y bola que cae ===== */
+.flip.ball-drop,.flip.ball-drop.flipped{transform:none!important;transition:none}
+.flip.ball-drop>.face{backface-visibility:visible;transform:none}
+.ball-drop>.back{background:transparent!important;border:0!important;box-shadow:none!important;display:grid;place-items:center;color:var(--on-surface-variant)}
+.ball-drop>.back .cage{width:92%;height:auto}
+.ball-drop>.back .cage-spin{transform-origin:50px 50px;animation:cage-spin 1s linear infinite}
+@keyframes cage-spin{to{transform:rotate(360deg)}}
+.ball-drop>.front{opacity:0}
+.ball-drop.flipped>.back{display:none}
+.ball-drop.flipped>.front{opacity:1}
+.ball-drop>.front.css-drop{animation:css-drop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes css-drop{from{transform:translateY(-200px) rotate(-180deg)}}
+@media (prefers-reduced-motion:reduce){.ball-drop>.back .cage-spin,.ball-drop>.front.css-drop{animation:none}}
+.flip.ball-drop>.front{display:grid;place-items:center}

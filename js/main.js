@@ -10,6 +10,7 @@ import { applyTheme } from './ui/theme.js';
 import { L } from './ui/i18n.js';
 import { isTV } from './ui/tv.js';
 import { pressable } from './ui/fx.js';
+import { closeMusic, musicRoom } from './ui/music.js';
 
 if (isTV()) document.documentElement.dataset.tv = '1';
 pressable();
@@ -29,6 +30,8 @@ async function route() {
   const c = (code || '').toUpperCase();
   const okCode = /^[A-Z]{5}$/.test(c);
   const GAMES = ['loteria', 'bingo', 'globos'];
+  // La música sigue sonando mientras se esté en la misma sala (aunque se redibuje o cambie el juego).
+  if (!((kind === 'host' || kind === 'play') && okCode && musicRoom() === c)) closeMusic();
   if ((kind === 'host' || kind === 'play') && okCode) {
     if (kind === 'play' && isTV()) { toast(L('En la TV solo se puede ser anfitrión. Únete desde tu teléfono.', 'On a TV you can only host. Join from your phone.')); location.hash = '#/'; return; }
     let game = 'loteria';

@@ -87,7 +87,7 @@ export function renderHost(app, api, code) {
             <button id="draw" class="btn btn-blue btn-big">${terms(room).next}</button>
             <button id="end" class="btn btn-soft" hidden>${L('Terminar partida', 'End game')}</button>
             ${isTV() ? `<p class="hint tv-only" style="text-align:center">${L(`Pulsa OK en el control: ${terms(room).next.toLowerCase()}`, `Press OK on the remote: ${terms(room).next.toLowerCase()}`)}</p>` : ''}
-            <label class="switch" ${isTV() ? 'hidden' : ''}><input id="trunca-toggle" type="checkbox" ${truncaOn ? 'checked' : ''}><span><strong>${L('Papá Trunca', 'Papá Trunca')}</strong> · ${L('ver la siguiente carta (solo tú)', 'see the next card (only you)')}</span></label>
+            <label class="switch" ${isTV() ? 'hidden' : ''}><input id="trunca-toggle" type="checkbox" ${truncaOn ? 'checked' : ''}><span><strong>${L('Papá Trunca', 'Papá Trunca')}</strong> · ${L(`ver la siguiente ${terms(room).card} (solo tú)`, `see the next ${room.config?.game === 'bingo' ? 'ball' : 'card'} (only you)`)}</span></label>
           </section>
           <div class="stack">
             <section id="trunca-panel" class="panel stack" aria-label="Papá Trunca" ${truncaOn ? '' : 'hidden'}>
@@ -124,7 +124,7 @@ export function renderHost(app, api, code) {
     countText(app.querySelector('#host-count'), cur ? L(`${terms(room).card[0].toUpperCase() + terms(room).card.slice(1)} ${turn} de ${ids.length}`, `${terms(room).card[0].toUpperCase() + terms(room).card.slice(1)} ${turn} of ${ids.length}`) : L(`${ids.length} ${terms(room).cards} en total`, `${ids.length} ${terms(room).cards} in total`));
     const draw = app.querySelector('#draw');
     draw.disabled = drawing || !!revealing || left.length === 0;
-    draw.innerHTML = left.length ? (revealing ? (api.serverNow() < cur.revealAt ? L('Volteando…', 'Flipping…') : L('Dando tiempo de marcar…', 'Giving time to mark…')) : `${ICON.next}<span>${terms(room).next}</span>`) : L(`Ya no quedan ${terms(room).cards}`, `No ${terms(room).cards} left`);
+    draw.innerHTML = left.length ? (revealing ? (api.serverNow() < cur.revealAt ? (room.config?.game === 'bingo' ? L('Girando el bombo…', 'Spinning the cage…') : L('Volteando…', 'Flipping…')) : L('Dando tiempo de marcar…', 'Giving time to mark…')) : `${ICON.next}<span>${terms(room).next}</span>`) : L(`Ya no quedan ${terms(room).cards}`, `No ${terms(room).cards} left`);
     app.querySelector('#end').hidden = left.length !== 0;
     if (isTV() && !draw.disabled && document.activeElement !== draw) draw.focus({ preventScroll: true });
     const hist = ids.filter(id => room.drawn?.[id] != null && id !== cur?.cardId).sort((a, b) => room.drawn[b] - room.drawn[a]);

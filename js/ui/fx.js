@@ -148,3 +148,12 @@ export function toastIn(t) {
   count();
   M.animate(t, { y: [40, 0], opacity: [0, 1] }, { type: M.spring, stiffness: 380, damping: 26 });
 }
+
+/** Bingo: la bola cae del bombo, rebota y gira hasta quedar quieta. */
+export function dropBall(el, animate = true) {
+  if (!el || !animate) return;
+  if (!on()) { el.classList.add('css-drop'); return; } // respaldo con CSS (o nada si se pidió reducir movimiento)
+  count();
+  M.animate(el, { y: [-320, 0], rotate: [-300, 0] }, { type: M.spring, stiffness: 150, damping: 10, mass: 1.1 });
+  M.animate(el, { scaleY: [1, 1, 0.82, 1.06, 1], scaleX: [1, 1, 1.14, 0.97, 1] }, { duration: 0.7, times: [0, 0.32, 0.42, 0.6, 1] });
+}

@@ -110,7 +110,7 @@ export function renderPlayer(app, api, code) {
       if (cur) {
         const card = room.deck.cards[cur.cardId];
         app.querySelector('#grito-text').textContent = gritoFor(card) || L('¡Corre y se va!', 'Here it comes!');
-        title.textContent = L('Volteando…', 'Flipping…'); num.textContent = ''; trans.textContent = '';
+        title.textContent = isBingo(room) ? L('Girando el bombo…', 'Spinning the cage…') : L('Volteando…', 'Flipping…'); num.textContent = ''; trans.textContent = '';
         cancelReveal = playReveal(slot, {
           card, cardId: cur.cardId, revealAt: cur.revealAt, serverNow: () => api.serverNow(), thumb: true,
           onRevealed: () => { if (title.isConnected) { title.textContent = card.name; trans.textContent = cardTrans(card); num.textContent = '#' + String(card.n).padStart(2, '0'); } },
@@ -119,7 +119,7 @@ export function renderPlayer(app, api, code) {
     }
     const falta = n => n === 1 ? L('falta 1', '1 left') : L(`faltan ${n}`, `${n} left`);
     const drawnIds = Object.keys(room.drawn || {}).filter(id => id !== cur?.cardId).sort((x, y) => room.drawn[y] - room.drawn[x]);
-    app.querySelector('#before').textContent = drawnIds.length ? L('Antes: ', 'Before: ') + drawnIds.slice(0, 3).map(id => room.deck.cards[id]?.name).join(' · ') : (cur ? L(`Carta ${turn} de ${room.deck.meta.count}`, `Card ${turn} of ${room.deck.meta.count}`) : '');
+    app.querySelector('#before').textContent = drawnIds.length ? L('Antes: ', 'Before: ') + drawnIds.slice(0, 3).map(id => room.deck.cards[id]?.name).join(' · ') : (cur ? L(`${isBingo(room) ? 'Bola' : 'Carta'} ${turn} de ${room.deck.meta.count}`, `${isBingo(room) ? 'Ball' : 'Card'} ${turn} of ${room.deck.meta.count}`) : '');
     app.querySelector('#head-sub').textContent = isBingo(room) ? `Bingo · ${L('Cartón', 'Card')} #${String(board.n).padStart(2, '0')} · ${room.config.pattern === 'full' ? L('Cartón lleno', 'Full card') : L('Línea', 'Line')}` : `${L('Tablero', 'Board')} #${String(board.n).padStart(2, '0')} · ${ruleLabel(room.config.rule)}`;
     const total = isBingo(room) ? (room.config.pattern === 'full' ? 24 : 5) : board.cards.length;
     const fichas = isBingo(room) && room.config.pattern !== 'full' ? `${L('faltan', 'left')} ${board.missing}` : `${total - board.missing}/${total}`;
